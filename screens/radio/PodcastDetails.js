@@ -23,10 +23,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Slider from '@react-native-community/slider';
 import { useSelector } from 'react-redux';
+import { useTranslation } from 'react-i18next';
 import { getThemeColors } from '../../theme/Color';
 import {
     deviceWidth,
-    makeStylesByGender,
+    useNewStyles,
 } from '../../styles/NewStyles';
 import Loader from '../../components/Loader';
 import BlankScreen from '../../components/BlankScreen';
@@ -54,6 +55,10 @@ const PodcastDetails = ({
     navigation,
     route,
 }) => {
+    const { t, i18n } = useTranslation();
+    const lang = i18n.resolvedLanguage ?? i18n.language ?? 'fa';
+    const NewStyles = useNewStyles(lang);
+
     const podcastId =
         route?.params?.podcastId ??
         route?.params?.podcast?.id;
@@ -70,15 +75,6 @@ const PodcastDetails = ({
     };
     const token = useSelector(
         state => state?.auth?.token,
-    );
-
-    const NewStyles = useMemo(
-        () =>
-            makeStylesByGender(
-                user?.gender,
-                'fa',
-            ),
-        [user?.gender],
     );
 
     const colorPallet = useMemo(
@@ -324,7 +320,7 @@ const PodcastDetails = ({
             if (!podcastId) {
                 setLoading(false);
                 setError(
-                    'شناسه پادکست مشخص نیست.',
+                    t('Podcast details could not be loaded.'),
                 );
                 return;
             }
@@ -385,7 +381,7 @@ const PodcastDetails = ({
                     requestError?.response
                         ?.data?.message ??
                     requestError?.message ??
-                    'دریافت جزئیات پادکست با خطا مواجه شد.',
+                    t('Podcast details could not be loaded.'),
                 );
             } finally {
                 if (!isMounted.current) {
@@ -511,7 +507,7 @@ const PodcastDetails = ({
                 setError(
                     requestError?.response?.data?.message ??
                     requestError?.message ??
-                    'دریافت پادکست موردنظر با خطا مواجه شد.',
+                    t('The requested podcast could not be loaded.'),
                 );
             } finally {
                 if (isMounted.current) {
@@ -1110,6 +1106,7 @@ const PodcastDetails = ({
                                 {formatNumber(
                                     currentData
                                         ?.play_count,
+                                    lang,
                                 )}
                             </Text>
                         </View>
@@ -1132,6 +1129,7 @@ const PodcastDetails = ({
                                 {formatNumber(
                                     currentData
                                         ?.like_count,
+                                    lang,
                                 )}
                             </Text>
                         </View>
@@ -1188,7 +1186,7 @@ const PodcastDetails = ({
                                 !nextPodcastId ||
                                 Boolean(switchingPodcastDirection)
                             }
-                            accessibilityLabel="پادکست بعدی"
+                            accessibilityLabel={t('Next podcast')}
                         >
                             {switchingPodcastDirection === 'next' ? (
                                 <ActivityIndicator
@@ -1261,7 +1259,7 @@ const PodcastDetails = ({
                                 !previousPodcastId ||
                                 Boolean(switchingPodcastDirection)
                             }
-                            accessibilityLabel="پادکست قبلی"
+                            accessibilityLabel={t('Previous podcast')}
                         >
                             {switchingPodcastDirection === 'previous' ? (
                                 <ActivityIndicator
@@ -1296,8 +1294,8 @@ const PodcastDetails = ({
                         ]}
                     >
 
-                        <Text style={NewStyles.text3}> {formatTime(displayedDuration)} </Text>
-                        <Text style={NewStyles.text3}> {formatTime(displayedSliderTime)} </Text>
+                        <Text style={NewStyles.text3}> {formatTime(displayedDuration, lang)} </Text>
+                        <Text style={NewStyles.text3}> {formatTime(displayedSliderTime, lang)} </Text>
 
 
                     </View>
@@ -1346,7 +1344,7 @@ const PodcastDetails = ({
                                 style.descriptionTitle,
                             ]}
                         >
-                            درباره این پادکست
+                            {t('About this podcast')}
                         </Text>
 
                         <Text
@@ -1414,7 +1412,7 @@ const resolveMediaUrl = value => {
     return `${imageUriDl}/${normalizedValue.replace(/^\/+/, '')}`;
 };
 
-const formatTime = seconds => {
+const formatTime = (seconds, lang = 'fa') => {
     const value = Math.max(
         Math.floor(Number(seconds) || 0),
         0,
@@ -1423,11 +1421,12 @@ const formatTime = seconds => {
     const minutes = Math.floor(value / 60);
     const remainingSeconds = value % 60;
 
-    return `${String(minutes).padStart(2, '0')}:${String(remainingSeconds).padStart(2, '0')}`;
+    const formatted = `${String(minutes).padStart(2, '0')}:${String(remainingSeconds).padStart(2, '0')}`;
+    return lang.startsWith('fa') ? formatted.replace(/\\d/g, digit => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]) : formatted;
 };
 
-const formatNumber = value =>
-    Number(value ?? 0).toLocaleString('fa-IR');
+const formatNumber = (value, lang = 'fa') =>
+    Number(value ?? 0).toLocaleString(lang);
 
 const makeLocalStyles = colorPallet =>
     StyleSheet.create({
