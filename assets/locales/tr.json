@@ -420,5 +420,7 @@
     "The advertisement cannot be started right now. Please try again.": "Reklam şu anda başlatılamıyor. Lütfen tekrar deneyin.",
     "Could not record playback progress. Please try again.": "İzleme ilerlemesi kaydedilemedi. Lütfen tekrar deneyin.",
     "The server could not confirm the complete view. Please try again.": "Sunucu videonun tamamen izlendiğini doğrulayamadı. Lütfen tekrar deneyin.",
-    "The video could not be played.": "Video oynatılamadı."
+    "The video could not be played.": "Video oynatılamadı.",
+    "Podcasts": "Podcast'ler",
+    "See more": "Daha fazla gör"
 }
