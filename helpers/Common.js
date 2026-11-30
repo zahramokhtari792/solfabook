@@ -183,7 +183,7 @@ const localizeDateDigits = (value, lang) => {
             ? '٠١٢٣٤٥٦٧٨٩'
             : '0123456789';
 
-    return String(value).replace(/\\d/g, digit => digits[Number(digit)]);
+    return String(value).replace(/\d/g, digit => digits[Number(digit)]);
 };
 
 // Format Gregorian timestamps as a readable Jalali date in the active app language.
