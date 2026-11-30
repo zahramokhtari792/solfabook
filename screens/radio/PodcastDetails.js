@@ -1157,6 +1157,8 @@ const PodcastDetails = ({
                                             ?.duration ??
                                         0,
                                     ),
+                                ,
+                                    lang,
                                 )}
                             </Text>
                         </View>
