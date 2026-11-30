@@ -24,7 +24,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import Slider from '@react-native-community/slider';
 import { useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
-import { getThemeColors } from '../../theme/Color';
+import { useAppTheme } from '../../context/ThemeProvider';
 import {
     deviceWidth,
     useNewStyles,
@@ -63,9 +63,6 @@ const PodcastDetails = ({
         route?.params?.podcastId ??
         route?.params?.podcast?.id;
 
-    const user = useSelector(
-        state => state?.user?.data,
-    );
     const onShare = async () => {
         try {
             await Share.share({ message: `${mainUri}/podcast/${podcastId}` });
@@ -77,12 +74,8 @@ const PodcastDetails = ({
         state => state?.auth?.token,
     );
 
-    const colorPallet = useMemo(
-        () => getThemeColors(user?.gender),
-        [user?.gender],
-    );
-
-    const style = useMemo(() => makeLocalStyles(colorPallet), [colorPallet]);
+    const { colors } = useAppTheme();
+    const style = useMemo(() => makeLocalStyles(colors), [colors]);
 
     const isMounted = useRef(true);
     const detailsControllerRef = useRef(null);
@@ -920,9 +913,9 @@ const PodcastDetails = ({
                 <View style={[NewStyles.row, { gap: 5 }]}>
                     <TouchableOpacity style={[style.headerButton, NewStyles.center, NewStyles.border100]} onPress={handleLike} disabled={likeLoading}>
                         {likeLoading ? (
-                            <ActivityIndicator size="small" color={colorPallet.themeColor0.bgColor(1)} />
+                            <ActivityIndicator size="small" color={colors.primary} />
                         ) : (
-                            <Ionicons name={podcast?.user_state?.is_liked ? 'heart' : 'heart-outline'} size={22} color={colorPallet.themeColor0.bgColor(1)} />
+                            <Ionicons name={podcast?.user_state?.is_liked ? 'heart' : 'heart-outline'} size={22} color={colors.primary} />
                         )}
                     </TouchableOpacity>
                     <TouchableOpacity
@@ -936,7 +929,7 @@ const PodcastDetails = ({
                         <Ionicons
                             name={'share-social'}
                             size={22}
-                            color={colorPallet.themeColor0.bgColor(1)}
+                            color={colors.primary}
                         />
                     </TouchableOpacity>
                 </View>
@@ -955,7 +948,7 @@ const PodcastDetails = ({
                     <Ionicons
                         name="chevron-back"
                         size={22}
-                        color={colorPallet.themeColor0.bgColor(1)}
+                        color={colors.primary}
                     />
                 </TouchableOpacity>
             </View>
@@ -975,13 +968,9 @@ const PodcastDetails = ({
                                 isRefresh: true,
                             })
                         }
-                        tintColor={colorPallet
-                            .themeColor0
-                            .bgColor(1)}
+                        tintColor={colors.primary}
                         colors={[
-                            colorPallet
-                                .themeColor0
-                                .bgColor(1),
+                            colors.primary,
                         ]}
                     />
                 }
@@ -994,9 +983,7 @@ const PodcastDetails = ({
                         <PodcastCoverPulse
                             size={COVER_PULSE_SIZE}
                             coverSize={COVER_SIZE}
-                            color={colorPallet
-                                .themeColor0
-                                .bgColor(1)}
+                            color={colors.primary}
                             isPlaying={isPlaying}
                         />
                     </View>
@@ -1029,9 +1016,7 @@ const PodcastDetails = ({
                     >
                         {buffering && isCurrent ? (
                             <ActivityIndicator
-                                color={colorPallet
-                                    .themeColor2
-                                    .bgColor(1)}
+                                color={colors.primary}
                             />
                         ) : (
                             <Ionicons
@@ -1041,9 +1026,7 @@ const PodcastDetails = ({
                                         : 'play'
                                 }
                                 size={28}
-                                color={colorPallet
-                                    .themeColor2
-                                    .bgColor(1)}
+                                color={colors.primary}
                                 style={
                                     !isPlaying
                                         ? style.coverPlayIcon
@@ -1094,9 +1077,7 @@ const PodcastDetails = ({
                             <Ionicons
                                 name="headset-outline"
                                 size={16}
-                                color={colorPallet
-                                    .themeColor3
-                                    .bgColor(1)}
+                                color={colors.textMuted}
                             />
 
                             <Text style={NewStyles.text3}>
@@ -1117,9 +1098,7 @@ const PodcastDetails = ({
                             <Ionicons
                                 name="heart-outline"
                                 size={16}
-                                color={colorPallet
-                                    .themeColor3
-                                    .bgColor(1)}
+                                color={colors.textMuted}
                             />
 
                             <Text style={NewStyles.text3}>
@@ -1140,9 +1119,7 @@ const PodcastDetails = ({
                             <Ionicons
                                 name="time-outline"
                                 size={16}
-                                color={colorPallet
-                                    .themeColor3
-                                    .bgColor(1)}
+                                color={colors.textMuted}
                             />
 
                             <Text style={NewStyles.text3}>
@@ -1189,9 +1166,7 @@ const PodcastDetails = ({
                             {switchingPodcastDirection === 'next' ? (
                                 <ActivityIndicator
                                     size="small"
-                                    color={colorPallet
-                                        .themeColor2
-                                        .bgColor(1)}
+                                    color={colors.primary}
                                 />
                             ) : (
                                 <Ionicons
@@ -1200,12 +1175,8 @@ const PodcastDetails = ({
                                     color={
                                         nextPodcastId &&
                                             !switchingPodcastDirection
-                                            ? colorPallet
-                                                .themeColor2
-                                                .bgColor(1)
-                                            : colorPallet
-                                                .themeColor3
-                                                .bgColor(0.35)
+                                            ? colors.primary
+                                            : colors.textMuted
                                     }
                                 />
                             )}
@@ -1225,9 +1196,7 @@ const PodcastDetails = ({
                             {buffering &&
                                 isCurrent ? (
                                 <ActivityIndicator
-                                    color={colorPallet
-                                        .themeColor4
-                                        .bgColor(1)}
+                                    color={colors.onPrimary}
                                 />
                             ) : (
                                 <Ionicons
@@ -1237,9 +1206,7 @@ const PodcastDetails = ({
                                             : 'play'
                                     }
                                     size={30}
-                                    color={colorPallet
-                                        .themeColor4
-                                        .bgColor(1)}
+                                    color={colors.onPrimary}
                                 />
                             )}
                         </TouchableOpacity>
@@ -1262,9 +1229,7 @@ const PodcastDetails = ({
                             {switchingPodcastDirection === 'previous' ? (
                                 <ActivityIndicator
                                     size="small"
-                                    color={colorPallet
-                                        .themeColor2
-                                        .bgColor(1)}
+                                    color={colors.primary}
                                 />
                             ) : (
                                 <Ionicons
@@ -1273,12 +1238,8 @@ const PodcastDetails = ({
                                     color={
                                         previousPodcastId &&
                                             !switchingPodcastDirection
-                                            ? colorPallet
-                                                .themeColor2
-                                                .bgColor(1)
-                                            : colorPallet
-                                                .themeColor3
-                                                .bgColor(0.35)
+                                            ? colors.primary
+                                            : colors.textMuted
                                     }
                                 />
                             )}
@@ -1313,15 +1274,9 @@ const PodcastDetails = ({
                                 : 1
                         }
                         disabled={!canSeek}
-                        minimumTrackTintColor={colorPallet
-                            .themeColor0
-                            .bgColor(1)}
-                        maximumTrackTintColor={colorPallet
-                            .themeColor3
-                            .bgColor(0.2)}
-                        thumbTintColor={colorPallet
-                            .themeColor0
-                            .bgColor(1)}
+                        minimumTrackTintColor={colors.primary}
+                        maximumTrackTintColor={colors.border}
+                        thumbTintColor={colors.primary}
                         onSlidingStart={
                             handleSlidingStart
                         }
@@ -1428,7 +1383,7 @@ const formatTime = (seconds, lang = 'fa') => {
 const formatNumber = (value, lang = 'fa') =>
     Number(value ?? 0).toLocaleString(lang);
 
-const makeLocalStyles = colorPallet =>
+const makeLocalStyles = colors =>
     StyleSheet.create({
         header: {
             minHeight: 56,
@@ -1438,10 +1393,7 @@ const makeLocalStyles = colorPallet =>
         headerButton: {
             width: 40,
             height: 40,
-            backgroundColor:
-                colorPallet.themeColor1.bgColor(
-                    0.6,
-                ),
+            backgroundColor: colors.optionSurface,
         },
 
         content: {
@@ -1469,21 +1421,17 @@ const makeLocalStyles = colorPallet =>
             height: COVER_SIZE,
             borderRadius: COVER_SIZE / 2,
             borderWidth: 4,
-            borderColor:
-                colorPallet.themeColor4.bgColor(0.92),
-            backgroundColor:
-                colorPallet.themeColor1.bgColor(1),
+            borderColor: colors.surface,
+            backgroundColor: colors.inputBackground,
         },
 
         coverPlayButton: {
             position: 'absolute',
             width: 64,
             height: 64,
-            backgroundColor:
-                colorPallet.themeColor4.bgColor(0.94),
+            backgroundColor: colors.surface,
             borderWidth: 1,
-            borderColor:
-                colorPallet.themeColor4.bgColor(1),
+            borderColor: colors.border,
         },
 
         coverPlayIcon: {
@@ -1520,10 +1468,7 @@ const makeLocalStyles = colorPallet =>
             paddingHorizontal: 14,
             paddingTop: 14,
             paddingBottom: 13,
-            backgroundColor:
-                colorPallet.themeColor1.bgColor(
-                    0.45,
-                ),
+            backgroundColor: colors.optionSurface,
         },
 
         controls: {
@@ -1534,19 +1479,13 @@ const makeLocalStyles = colorPallet =>
         playButton: {
             width: 62,
             height: 62,
-            backgroundColor:
-                colorPallet.themeColor0.bgColor(
-                    1,
-                ),
+            backgroundColor: colors.primary,
         },
 
         sideControl: {
             width: 44,
             height: 44,
-            backgroundColor:
-                colorPallet.themeColor5.bgColor(
-                    0.9,
-                ),
+            backgroundColor: colors.optionSurface,
         },
 
         timeRow: {
