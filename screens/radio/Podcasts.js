@@ -1,51 +1,39 @@
-import React, {
-    useCallback,
-    useEffect,
-    useMemo,
-    useRef,
-    useState,
-} from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     ActivityIndicator,
     FlatList,
     Image,
-    ImageBackground,
     RefreshControl,
     StyleSheet,
     Text,
+    TouchableOpacity,
     View,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useSelector } from 'react-redux';
-import { getThemeColors } from '../../theme/Color';
-import { makeStylesByGender } from '../../styles/NewStyles';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useTranslation } from 'react-i18next';
+import { useAppTheme } from '../../context/ThemeProvider';
+import { useNewStyles } from '../../styles/NewStyles';
 import { getPodcastsByCategory } from '../../services/radioApi';
 import PodcastItem from '../../components/radio/PodcastItem';
 import Loader from '../../components/Loader';
-import BlankScreen from '../../components/BlankScreen';
-import { imageUriDl } from '../../services/URL';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import { resolveDlUrl } from '../../services/URL';
 
-const Podcasts = ({
-    navigation,
-    route,
-}) => {
+const Podcasts = ({ navigation, route }) => {
+    const { t, i18n } = useTranslation();
+    const lang = i18n.resolvedLanguage ?? i18n.language ?? 'fa';
+    const NewStyles = useNewStyles(lang);
+    const { colors } = useAppTheme();
+    const style = useMemo(() => makeLocalStyles(colors), [colors]);
+
     const categoryId = route?.params?.categoryId;
-    const categoryTitle = route?.params?.categoryTitle;
-    const image_url = route?.params?.image_url;
+    const categoryTitle = route?.params?.categoryTitle || t('Podcasts');
+    const categoryImage = resolveDlUrl(route?.params?.image_url);
 
-    const user = useSelector(state => state?.user?.data);
-
-    const NewStyles = useMemo(() => makeStylesByGender(user?.gender, 'fa'), [user?.gender]);
-
-    const colorPallet = useMemo(() => getThemeColors(user?.gender), [user?.gender]);
-
-    const style = useMemo(() => makeLocalStyles(colorPallet), [colorPallet]);
-
-    const isMounted = useRef(true);
-    const loadingMoreRef = useRef(false);
+    const mountedRef = useRef(false);
     const requestControllerRef = useRef(null);
+    const loadingMoreRef = useRef(false);
+    const nextUrlRef = useRef(null);
 
     const [podcasts, setPodcasts] = useState([]);
     const [nextUrl, setNextUrl] = useState(null);
@@ -54,250 +42,159 @@ const Podcasts = ({
     const [loadingMore, setLoadingMore] = useState(false);
     const [error, setError] = useState('');
 
-    const fetchPodcasts = useCallback(
-        async ({
-            isRefresh = false,
-            isLoadMore = false,
-        } = {}) => {
-            if (!categoryId) {
-                setLoading(false);
-                setError('شناسه دسته‌بندی مشخص نیست.');
-                return;
-            }
-
-            if (isLoadMore) {
-                if (
-                    loadingMoreRef.current ||
-                    !nextUrl
-                ) {
-                    return;
-                }
-
-                loadingMoreRef.current = true;
-                setLoadingMore(true);
-            } else {
-                requestControllerRef.current?.abort();
-
-                requestControllerRef.current =
-                    new AbortController();
-
-                if (isRefresh) {
-                    setRefreshing(true);
-                } else {
-                    setLoading(true);
-                }
-            }
-
-            setError('');
-
-            try {
-                const result = await getPodcastsByCategory({
-                    categoryId,
-                    nextUrl: isLoadMore ? nextUrl : null,
-                    signal: isLoadMore
-                        ? undefined
-                        : requestControllerRef.current?.signal,
-                });
-
-                if (!isMounted.current) {
-                    return;
-                }
-
-                if (isLoadMore) {
-                    setPodcasts(currentPodcasts => {
-                        const podcastMap = new Map(currentPodcasts.map(item => [item.id, item]));
-
-                        result.podcasts.forEach(item => { podcastMap.set(item.id, item); });
-
-                        return Array.from(
-                            podcastMap.values(),
-                        );
-                    });
-                } else {
-                    setPodcasts(result.podcasts);
-                }
-
-                setNextUrl(result.nextUrl);
-            } catch (requestError) {
-                if (requestError?.code === 'ERR_CANCELED' || requestError?.name === 'CanceledError') {
-                    return;
-                }
-
-                if (!isMounted.current) {
-                    return;
-                }
-
-                const message =
-                    requestError?.response?.data?.message ??
-                    requestError?.message ??
-                    'دریافت پادکست‌ها با خطا مواجه شد.';
-
-                setError(message);
-            } finally {
-                if (!isMounted.current) {
-                    return;
-                }
-
-                setLoading(false);
-                setRefreshing(false);
-                setLoadingMore(false);
-                loadingMoreRef.current = false;
-            }
-        },
-        [categoryId, nextUrl],
-    );
-
-    useEffect(() => {
-        isMounted.current = true;
-
-        fetchPodcasts();
-
-        return () => {
-            isMounted.current = false;
-            requestControllerRef.current?.abort();
-        };
-    }, [categoryId]);
-
-    const handleRefresh = useCallback(() => {
-        setNextUrl(null);
-
-        fetchPodcasts({
-            isRefresh: true,
-        });
-    }, [fetchPodcasts]);
-
-    const handleLoadMore = useCallback(() => {
-        if (!nextUrl) {
+    const fetchPodcasts = useCallback(async ({ refresh = false, append = false } = {}) => {
+        if (!categoryId) {
+            setLoading(false);
+            setError('شناسه دسته‌بندی مشخص نیست.');
             return;
         }
 
-        fetchPodcasts({
-            isLoadMore: true,
-        });
-    }, [
-        fetchPodcasts,
-        nextUrl,
-    ]);
-
-    const handlePodcastPress = useCallback(
-        podcast => {
-            navigation?.navigate('PodcastDetails', {
-                podcastId: podcast?.id,
-                podcast,
-            });
-        },
-        [navigation],
-    );
-
-    const renderPodcast = useCallback(
-        ({ item }) => (
-            <PodcastItem
-                podcast={item}
-                onPress={handlePodcastPress}
-            />
-        ),
-        [handlePodcastPress],
-    );
-
-    const keyExtractor = useCallback(
-        item => String(item?.id),
-        [],
-    );
-
-    const renderFooter = useCallback(() => {
-        if (!loadingMore) {
-            return null;
+        if (append) {
+            if (loadingMoreRef.current || !nextUrlRef.current) return;
+            loadingMoreRef.current = true;
+            setLoadingMore(true);
+        } else {
+            requestControllerRef.current?.abort();
+            requestControllerRef.current = new AbortController();
+            if (refresh) setRefreshing(true);
+            else setLoading(true);
         }
 
-        return (
-            <View style={style.footerLoader}>
-                <ActivityIndicator
-                    size="small"
-                    color={colorPallet.themeColor0.bgColor(1)}
-                />
+        setError('');
+
+        try {
+            const result = await getPodcastsByCategory({
+                categoryId,
+                nextUrl: append ? nextUrlRef.current : null,
+                signal: append ? undefined : requestControllerRef.current.signal,
+            });
+
+            if (!mountedRef.current) return;
+
+            setPodcasts(current => {
+                if (!append) return result.podcasts;
+                const byId = new Map(current.map(item => [String(item.id), item]));
+                result.podcasts.forEach(item => byId.set(String(item.id), item));
+                return Array.from(byId.values());
+            });
+            nextUrlRef.current = result.nextUrl;
+            setNextUrl(result.nextUrl);
+        } catch (requestError) {
+            if (requestError?.code !== 'ERR_CANCELED' && requestError?.name !== 'CanceledError' && mountedRef.current) {
+                setError(requestError?.response?.data?.message || requestError?.message || 'دریافت پادکست‌ها با خطا مواجه شد.');
+            }
+        } finally {
+            if (mountedRef.current) {
+                setLoading(false);
+                setRefreshing(false);
+                setLoadingMore(false);
+            }
+            loadingMoreRef.current = false;
+        }
+    }, [categoryId]);
+
+    useEffect(() => {
+        mountedRef.current = true;
+        fetchPodcasts();
+
+        return () => {
+            mountedRef.current = false;
+            requestControllerRef.current?.abort();
+        };
+    }, [fetchPodcasts]);
+
+    const refresh = useCallback(() => {
+        nextUrlRef.current = null;
+        setNextUrl(null);
+        fetchPodcasts({ refresh: true });
+    }, [fetchPodcasts]);
+
+    const loadMore = useCallback(() => {
+        if (nextUrlRef.current && !loadingMoreRef.current) {
+            fetchPodcasts({ append: true });
+        }
+    }, [fetchPodcasts]);
+
+    const openPodcast = useCallback(podcast => {
+        navigation.navigate('PodcastDetails', {
+            podcastId: podcast?.id,
+            podcast,
+        });
+    }, [navigation]);
+
+    const renderPodcast = useCallback(({ item }) => (
+        <PodcastItem podcast={item} onPress={openPodcast} />
+    ), [openPodcast]);
+
+    const renderHeader = useCallback(() => (
+        <View style={[style.categoryHeader, NewStyles.row, NewStyles.border10]}>
+            <View style={[style.coverFrame, NewStyles.border8]}>
+                {categoryImage ? (
+                    <Image source={{ uri: categoryImage }} style={style.cover} resizeMode="cover" />
+                ) : (
+                    <View style={[style.coverPlaceholder, NewStyles.center]}>
+                        <Ionicons name="headset-outline" size={30} color={colors.textMuted} />
+                    </View>
+                )}
             </View>
-        );
-    }, [
-        colorPallet,
-        loadingMore,
-        style.footerLoader,
-    ]);
+            <View style={style.headerText}>
+                <Text style={NewStyles.title10} numberOfLines={2}>{categoryTitle}</Text>
+                <View style={[NewStyles.row, style.countRow]}>
+                    <Ionicons name="headset-outline" size={15} color={colors.primary} />
+                    <Text style={NewStyles.text3}>{podcasts.length.toLocaleString(lang)} {t('Podcasts')}</Text>
+                </View>
+            </View>
+        </View>
+    ), [NewStyles, categoryImage, categoryTitle, colors.primary, colors.textMuted, lang, podcasts.length, style, t]);
 
-    const insets = useSafeAreaInsets()
+    const renderFooter = useCallback(() => loadingMore ? (
+        <View style={style.footer}>
+            <ActivityIndicator size="small" color={colors.primary} />
+        </View>
+    ) : null, [colors.primary, loadingMore, style.footer]);
 
-    if (loading) {
-        return <Loader />;
-    }
+    if (loading) return <Loader />;
 
     return (
-        <SafeAreaView style={NewStyles.container} edges={{ top: 'off', bottom: 'additive', }}>
+        <SafeAreaView style={NewStyles.container} edges={{ top: 'off', bottom: 'additive' }}>
             <FlatList
                 data={podcasts}
-
-                ListHeaderComponent={() => {
-                    return (
-                        <ImageBackground source={{ uri: `${imageUriDl}/${image_url}` }} style={{ width: '100%', justifyContent: 'center', alignItems: 'center', paddingTop: 60 + insets?.top }} imageStyle={{ opacity: 0.5 }} blurRadius={10}>
-                            <LinearGradient style={[{ width: '100%', gap: 15, paddingTop: 15 }, NewStyles.center,]} colors={[colorPallet.themeColor5.bgColor(0), colorPallet.themeColor4.bgColor(1)]}>
-                                <Image
-                                    source={{ uri: `${imageUriDl}/${image_url}` }}
-                                    style={{ width: '60%', aspectRatio: 1 }}
-                                />
-                                <View style={{ width: '100%', paddingHorizontal: '5%' }}>
-
-                                    <Text style={[NewStyles.title,]}>{categoryTitle}</Text>
-                                    <View style={NewStyles.row}>
-                                        <View style={[NewStyles.row, { gap: 5 }]}>
-                                            <Ionicons
-                                                name={'headset'}
-                                                size={18}
-                                                color={colorPallet.themeColor0.bgColor(1)}
-                                            />
-                                            <Text style={NewStyles.text}>{podcasts.length} پادکست</Text>
-                                        </View>
-
-                                    </View>
-                                </View>
-                            </LinearGradient>
-                        </ImageBackground>
-                    )
-                }}
-                style={{ backgroundColor: colorPallet.themeColor4.bgColor(1) }}
                 renderItem={renderPodcast}
-                keyExtractor={keyExtractor}
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={[
-                    style.listContent,
-                    podcasts.length === 0 &&
-                    style.emptyListContent,
-                ]}
-                ListEmptyComponent={() => (
-                    <BlankScreen />
-                )}
-                ItemSeparatorComponent={() => {
-                    return (
-                        <View
-                            style={{ height: StyleSheet.hairlineWidth, width: '100%', backgroundColor: colorPallet.themeColor1.bgColor(1), marginVertical: 1 }}
-                        />
-                    )
-                }}
+                keyExtractor={item => String(item?.id)}
+                ListHeaderComponent={renderHeader}
                 ListFooterComponent={renderFooter}
+                ListEmptyComponent={(
+                    <View style={style.emptyState}>
+                        {error ? (
+                            <Text style={[NewStyles.text3, style.emptyText]}>{error}</Text>
+                        ) : (
+                            <>
+                                <Ionicons name="headset-outline" size={34} color={colors.textMuted} />
+                                <Text style={[NewStyles.text3, style.emptyText]}>{t('No podcasts available')}</Text>
+                            </>
+                        )}
+                        {error ? (
+                            <TouchableOpacity onPress={refresh} style={style.retryButton}>
+                                <Text style={[NewStyles.text4, { color: colors.onPrimary }]}>{t('Retry')}</Text>
+                            </TouchableOpacity>
+                        ) : null}
+                    </View>
+                )}
+                contentContainerStyle={style.listContent}
+                showsVerticalScrollIndicator={false}
                 refreshControl={
                     <RefreshControl
                         refreshing={refreshing}
-                        onRefresh={handleRefresh}
-                        tintColor={colorPallet.themeColor0.bgColor(1)}
-                        colors={[
-                            colorPallet.themeColor0.bgColor(1),
-                        ]}
+                        onRefresh={refresh}
+                        tintColor={colors.primary}
+                        colors={[colors.primary]}
                     />
                 }
-                onEndReached={handleLoadMore}
+                onEndReached={loadMore}
                 onEndReachedThreshold={0.35}
                 initialNumToRender={8}
                 maxToRenderPerBatch={8}
-                updateCellsBatchingPeriod={50}
                 windowSize={7}
-                removeClippedSubviews
             />
         </SafeAreaView>
     );
@@ -305,26 +202,67 @@ const Podcasts = ({
 
 export default Podcasts;
 
-const makeLocalStyles = colorPallet =>
-    StyleSheet.create({
-        listContent: {
-            // paddingHorizontal: '5%',
-            // paddingVertical: 10,
-            gap: 10,
-            paddingBottom: 100
-        },
-
-        emptyListContent: {
-            flexGrow: 1,
-        },
-
-        title: {
-            marginBottom: 10,
-        },
-
-        footerLoader: {
-            height: 65,
-            alignItems: 'center',
-            justifyContent: 'center',
-        },
-    });
+const makeLocalStyles = colors => StyleSheet.create({
+    listContent: {
+        paddingHorizontal: 14,
+        paddingTop: 12,
+        paddingBottom: 110,
+        gap: 10,
+        flexGrow: 1,
+    },
+    categoryHeader: {
+        minHeight: 112,
+        padding: 12,
+        gap: 14,
+        marginBottom: 4,
+        backgroundColor: colors.surface,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: colors.border,
+    },
+    coverFrame: {
+        width: 88,
+        height: 88,
+        overflow: 'hidden',
+        backgroundColor: colors.inputBackground,
+    },
+    cover: {
+        width: '100%',
+        height: '100%',
+    },
+    coverPlaceholder: {
+        width: '100%',
+        height: '100%',
+    },
+    headerText: {
+        flex: 1,
+        minWidth: 0,
+        justifyContent: 'center',
+        gap: 8,
+    },
+    countRow: {
+        gap: 6,
+    },
+    footer: {
+        height: 56,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    emptyState: {
+        flex: 1,
+        minHeight: 190,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 12,
+        paddingHorizontal: 24,
+    },
+    emptyText: {
+        textAlign: 'center',
+        lineHeight: 24,
+    },
+    retryButton: {
+        paddingHorizontal: 18,
+        paddingVertical: 9,
+        borderRadius: 8,
+        backgroundColor: colors.primary,
+    },
+});
