@@ -396,6 +396,7 @@ const PodcastDetails = ({
             podcastId,
             token,
             updateCurrentPodcast,
+            t,
         ],
     );
 
@@ -524,6 +525,7 @@ const PodcastDetails = ({
             previousPodcastId,
             switchingPodcastDirection,
             token,
+            t,
         ],
     );
 
@@ -1026,8 +1028,8 @@ const PodcastDetails = ({
                         activeOpacity={0.85}
                         accessibilityLabel={
                             isPlaying
-                                ? 'توقف پادکست'
-                                : 'پخش پادکست'
+                                ? t('Pause podcast')
+                                : t('Play podcast')
                         }
                     >
                         {buffering && isCurrent ? (
@@ -1422,7 +1424,9 @@ const formatTime = (seconds, lang = 'fa') => {
     const remainingSeconds = value % 60;
 
     const formatted = `${String(minutes).padStart(2, '0')}:${String(remainingSeconds).padStart(2, '0')}`;
-    return lang.startsWith('fa') ? formatted.replace(/\\d/g, digit => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]) : formatted;
+    const language = String(lang).toLowerCase().split('-')[0];
+    const digits = language === 'fa' ? '۰۱۲۳۴۵۶۷۸۹' : language === 'ar' ? '٠١٢٣٤٥٦٧٨٩' : null;
+    return digits ? formatted.replace(/\d/g, digit => digits[Number(digit)]) : formatted;
 };
 
 const formatNumber = (value, lang = 'fa') =>
