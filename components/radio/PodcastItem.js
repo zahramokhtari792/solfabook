@@ -73,7 +73,7 @@ export default memo(PodcastItem);
 
 const formatDuration = (seconds, lang = 'fa') => {
     const value = Number(seconds ?? 0);
-    if (!Number.isFinite(value) || value <= 0) return '۰۰:۰۰';
+    if (!Number.isFinite(value) || value <= 0) return lang === 'fa' ? '۰۰:۰۰' : lang === 'ar' ? '٠٠:٠٠' : '00:00';
     const hours = Math.floor(value / 3600);
     const minutes = Math.floor((value % 3600) / 60);
     const secondsLeft = Math.floor(value % 60);
