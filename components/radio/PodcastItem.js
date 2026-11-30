@@ -3,7 +3,8 @@ import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../context/ThemeProvider';
-import { langIsRTL, useNewStyles } from '../../styles/NewStyles';
+import { useNewStyles } from '../../styles/NewStyles';
+import { formatJalaliDate } from '../../helpers/Common';
 import { resolveDlUrl } from '../../services/URL';
 
 const PodcastItem = ({ podcast, onPress }) => {
@@ -13,7 +14,7 @@ const PodcastItem = ({ podcast, onPress }) => {
     const { colors } = useAppTheme();
     const styles = useMemo(() => makeStyles(colors), [colors]);
     const image = resolveDlUrl(podcast?.image_url);
-    const publishedDate = formatDate(podcast?.published_at, lang);
+    const publishedDate = formatJalaliDate(podcast?.published_at, lang);
 
     return (
         <TouchableOpacity
@@ -62,7 +63,7 @@ const PodcastItem = ({ podcast, onPress }) => {
             </View>
 
             <View style={[styles.play, NewStyles.center]}>
-                <Ionicons name={langIsRTL(lang) ? 'play' : 'play'} size={17} color={colors.textSecondary} />
+                <Ionicons name="play" size={17} color={colors.textSecondary} />
             </View>
         </TouchableOpacity>
     );
@@ -87,16 +88,7 @@ const formatCount = (value, lang) => {
     return Number.isFinite(count) ? count.toLocaleString(lang || 'fa') : '۰';
 };
 
-const formatDate = (value, lang) => {
-    if (!value) return '';
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return '';
-    try {
-        return date.toLocaleDateString(lang || 'fa', { year: 'numeric', month: 'short', day: 'numeric' });
-    } catch (e) {
-        return date.toLocaleDateString();
-    }
-};
+
 
 const makeStyles = colors => StyleSheet.create({
     item: {
