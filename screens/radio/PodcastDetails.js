@@ -378,9 +378,6 @@ const PodcastDetails = ({
                 }
 
                 setError(
-                    requestError?.response
-                        ?.data?.message ??
-                    requestError?.message ??
                     t('Podcast details could not be loaded.'),
                 );
             } finally {
@@ -506,8 +503,6 @@ const PodcastDetails = ({
                 }
 
                 setError(
-                    requestError?.response?.data?.message ??
-                    requestError?.message ??
                     t('The requested podcast could not be loaded.'),
                 );
             } finally {
