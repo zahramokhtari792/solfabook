@@ -421,5 +421,7 @@
     "The advertisement cannot be started right now. Please try again.": "ئێستا ناتوانرێت ڕیکلامەکە دەست پێ بکات. تکایە هەوڵ بدەرەوە.",
     "Could not record playback progress. Please try again.": "پێشکەوتنی بینین تۆمار نەکرا. تکایە هەوڵ بدەرەوە.",
     "The server could not confirm the complete view. Please try again.": "ڕاژەکار بینینی تەواوی پشتڕاست نەکردەوە. تکایە هەوڵ بدەرەوە.",
-    "The video could not be played.": "ڤیدیۆکە پەخش ناکرێت."
+    "The video could not be played.": "ڤیدیۆکە پەخش ناکرێت.",
+  "Podcasts": "پۆدکاستەکان",
+  "See more": "زیاتر ببینە"
 }
