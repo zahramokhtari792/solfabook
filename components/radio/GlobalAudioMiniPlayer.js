@@ -17,7 +17,7 @@ import { resolveDlUrl } from '../../services/URL';
 
 const GlobalAudioMiniPlayer = ({ bottomOffset = 90, onOpen, visible = true }) => {
     const insets = useSafeAreaInsets();
-    const { i18n } = useTranslation();
+    const { i18n, t } = useTranslation();
     const lang = i18n.resolvedLanguage ?? i18n.language ?? 'fa';
     const NewStyles = useNewStyles(lang);
     const { colors } = useAppTheme();
@@ -47,7 +47,7 @@ const GlobalAudioMiniPlayer = ({ bottomOffset = 90, onOpen, visible = true }) =>
                         )}
                         <View style={style.textContainer}>
                             <Text style={NewStyles.title10} numberOfLines={1}>{currentPodcast?.title}</Text>
-                            <Text style={NewStyles.text3} numberOfLines={1}>{currentPodcast?.category?.title || 'پادکست'}</Text>
+                            <Text style={NewStyles.text3} numberOfLines={1}>{currentPodcast?.category?.title || t('Podcast')}</Text>
                         </View>
                     </TouchableOpacity>
                     <TouchableOpacity style={[style.controlButton, NewStyles.center, NewStyles.border100]} onPress={togglePlayback}>
