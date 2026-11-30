@@ -169,6 +169,47 @@ const persianMonths = [
 ];
 
 const padZero = (num) => (num < 10 ? `0${num}` : `${num}`);
+const jalaliMonthNames = {
+    fa: persianMonths.slice(1),
+    en: ['Farvardin', 'Ordibehesht', 'Khordad', 'Tir', 'Mordad', 'Shahrivar', 'Mehr', 'Aban', 'Azar', 'Dey', 'Bahman', 'Esfand'],
+    tr: ['Farvardin', 'Ordibehesht', 'Khordad', 'Tir', 'Mordad', 'Shahrivar', 'Mehr', 'Aban', 'Azar', 'Dey', 'Bahman', 'Esfand'],
+    ar: ['فروردين', 'أرديبهشت', 'خرداد', 'تير', 'مرداد', 'شهريور', 'مهر', 'آبان', 'آذر', 'دي', 'بهمن', 'إسفند'],
+};
+
+const localizeDateDigits = (value, lang) => {
+    const digits = lang === 'fa'
+        ? '۰۱۲۳۴۵۶۷۸۹'
+        : lang === 'ar'
+            ? '٠١٢٣٤٥٦٧٨٩'
+            : '0123456789';
+
+    return String(value).replace(/\\d/g, digit => digits[Number(digit)]);
+};
+
+// Format Gregorian timestamps as a readable Jalali date in the active app language.
+export const formatJalaliDate = (value, lang = 'fa') => {
+    if (!value) return '';
+
+    const date = value instanceof Date ? value : new Date(value);
+    if (!Number.isFinite(date.getTime())) return '';
+
+    const { jy, jm, jd } = toJalaali(
+        date.getFullYear(),
+        date.getMonth() + 1,
+        date.getDate(),
+    );
+
+    const language = String(lang || 'fa').toLowerCase().split('-')[0];
+    const monthNames = jalaliMonthNames[language] || jalaliMonthNames.fa;
+    const day = localizeDateDigits(jd, language);
+    const year = localizeDateDigits(jy, language);
+    const month = monthNames[jm - 1];
+
+    return language === 'en'
+        ? `${month} ${day}, ${year}`
+        : `${day} ${month} ${year}`;
+};
+
 
 export const getNext20DaysJalaali = () => {
     const days = [];
