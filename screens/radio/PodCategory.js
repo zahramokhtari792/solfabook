@@ -63,7 +63,7 @@ const PodCategory = ({ navigation }) => {
             console.log("requestError", requestError);
 
             if (requestError?.code !== 'ERR_CANCELED' && requestError?.name !== 'CanceledError' && mountedRef.current) {
-                setError(t('Unable to load categories'));
+                setError(requestError?.response?.data?.message || requestError?.message || 'دریافت دسته‌بندی‌ها با خطا مواجه شد.');
             }
         } finally {
             if (mountedRef.current) {
@@ -71,7 +71,7 @@ const PodCategory = ({ navigation }) => {
                 setRefreshing(false);
             }
         }
-    }, [t]);
+    }, []);
 
     const fetchSearchResults = useCallback(async ({ query, nextUrl = null, append = false, refresh = false }) => {
         const normalizedQuery = String(query ?? '').trim();
@@ -108,7 +108,7 @@ const PodCategory = ({ navigation }) => {
             setSearchNextUrl(result.nextUrl);
         } catch (requestError) {
             if (requestError?.code !== 'ERR_CANCELED' && requestError?.name !== 'CanceledError' && mountedRef.current) {
-                setError(t('Podcast search failed'));
+                setError(requestError?.response?.data?.message || requestError?.message || 'جست‌وجوی پادکست‌ها با خطا مواجه شد.');
             }
         } finally {
             if (mountedRef.current) {
@@ -118,7 +118,7 @@ const PodCategory = ({ navigation }) => {
             }
             loadingMoreRef.current = false;
         }
-    }, [t]);
+    }, []);
 
     useEffect(() => {
         mountedRef.current = true;
@@ -255,7 +255,7 @@ const PodCategory = ({ navigation }) => {
                 renderItem={renderItem}
                 numColumns={2}
                 keyExtractor={item => String(item?.id)}
-                ListHeaderComponent={renderHeader}
+                // ListHeaderComponent={renderHeader}
                 ListFooterComponent={renderFooter}
                 ListEmptyComponent={(
                     <View style={style.emptyState}>
@@ -277,7 +277,7 @@ const PodCategory = ({ navigation }) => {
                     </View>
                 )}
                 contentContainerStyle={style.listContent}
-                columnWrapperStyle={[NewStyles.rowWrapper, style.columnWrapper]}
+                columnWrapperStyle={{ gap: 10 }}
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
                 refreshControl={
@@ -304,7 +304,7 @@ const makeLocalStyles = colors => StyleSheet.create({
     searchBox: {
         minHeight: 52,
         padding: 6,
-        paddingHorizontal: 12,
+        paddingLeft: 12,
         marginBottom: 8,
         gap: 8,
         backgroundColor: colors.surface,
@@ -332,12 +332,8 @@ const makeLocalStyles = colors => StyleSheet.create({
         paddingTop: 12,
         paddingBottom: 110,
         gap: 10,
-        alignItems: 'stretch',
+        alignItems: "center",
 
-    },
-    columnWrapper: {
-        gap: 10,
-        alignItems: 'flex-start',
     },
     footer: {
         height: 56,

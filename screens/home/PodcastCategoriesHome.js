@@ -5,7 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../context/ThemeProvider';
 import { useNewStyles, langIsRTL } from '../../styles/NewStyles';
-import { imageUriDl } from '../../services/URL';
+import { imageUri, imageUriDl } from '../../services/URL';
 
 const resolveImageSource = value => {
     const path = String(value ?? '').trim();
@@ -33,14 +33,14 @@ const PodcastCategoriesHome = ({ data, title }) => {
         const source = resolveImageSource(item?.image_url);
  
         return (
-            <Pressable onPress={() => openCategory(item)} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} accessibilityRole="button">
-                <View style={[styles.cover, { backgroundColor: colors.optionSurface, borderColor: colors.border }]}>
+            <Pressable onPress={() => openCategory(item)} style={[styles.card]} accessibilityRole="button">
+                <View style={[styles.cover, { backgroundColor: colors.background }]}>
                     {source ? <Image source={source} style={styles.image} resizeMode="cover" /> : <Ionicons name="headset-outline" size={30} color={colors.textSecondary} />}
                 </View>
                 <Text style={[NewStyles.text10, styles.categoryTitle, { color: colors.text, fontSize:12 }]} numberOfLines={2}>{item?.title}</Text>
             </Pressable>
         );
-    }, [NewStyles.text10, colors.optionSurface, colors.border, colors.surface, colors.text, colors.textSecondary, openCategory]);
+    }, [NewStyles.text10, colors.background, colors.surface, colors.text, colors.textSecondary, openCategory]);
 
     return (
         <View style={styles.section}>
@@ -74,8 +74,8 @@ const styles = StyleSheet.create({
     header: { marginBottom: 12, paddingHorizontal: 10, alignItems: 'center' },
     moreButton: { alignItems: 'center', gap: 2, paddingVertical: 4, paddingHorizontal: 2 },
     list: { paddingHorizontal: 10, paddingVertical: 3, gap: 12 },
-    card: { width: 150, alignItems: 'center', gap: 8, padding: 8, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth },
-    cover: { width: 134, height: 134, borderRadius: 7, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+    card: {  width: 150, alignItems: 'center', gap: 8 },
+    cover: { width: 150, height: 150, borderRadius: 5, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
     image: { width: '100%', height: '100%' },
     categoryTitle: { textAlign: 'center', },
 });
