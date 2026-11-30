@@ -337,3 +337,5 @@ export const useNewStyles = (lang = 'fa') => {
 export default makeStyles;
 // Backwards-compatible static Light styles for legacy imports. Not theme-reactive.
 export const DefaultStyles = makeStyles('fa');
+// Backward-compatible adapter for older radio screens while they migrate to useNewStyles.
+export const makeStylesByGender = (_gender, lang = 'fa') => makeStyles(lang);

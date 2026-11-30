@@ -12,6 +12,11 @@ import { Provider } from 'react-redux';
 import store from './store';
 import Landing from './screens/Landing';
 import MainLayout from './screens/MainLayout';
+import PodCategory from './screens/radio/PodCategory';
+import Podcasts from './screens/radio/Podcasts';
+import PodcastDetails from './screens/radio/PodcastDetails';
+import FavoritePodcasts from './screens/radio/FavoritePodcasts';
+import { GlobalAudioProvider } from './providers/GlobalAudioProvider';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import SubCategories from './screens/category/SubCategories';
 import Categories from './screens/category/Categories';
@@ -181,6 +186,7 @@ export default function App() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <ThemeProvider>
+          <GlobalAudioProvider>
           <ThemedSafeArea style={NewStyles.container}>
           <PersistQueryClientProvider
             client={queryClient}
@@ -202,6 +208,10 @@ export default function App() {
                           <Stack.Navigator>
                             <Stack.Screen name='Landing' component={Landing} options={{ headerShown: false, gestureEnabled: false }} />
                             <Stack.Screen name='MainLayout' component={MainLayout} options={{ headerShown: false, gestureEnabled: false, headerShadowVisible: false }} />
+                            <Stack.Screen name='PodCategory' component={PodCategory} options={{ header: () => { return (<BackHeader />) } }} />
+                            <Stack.Screen name='Podcasts' component={Podcasts} options={{ header: () => { return (<BackHeader />) } }} />
+                            <Stack.Screen name='PodcastDetails' component={PodcastDetails} options={{ headerShown: false }} />
+                            <Stack.Screen name='FavoritePodcasts' component={FavoritePodcasts} options={{ header: () => { return (<BackHeader />) } }} />
                             <Stack.Screen name='Categories' component={Categories} options={{ header: () => { return (<BackHeader />) } }} />
                             <Stack.Screen name='Language' component={Language} options={{ header: () => { return (<BackHeader />) } }} />
                             <Stack.Screen name='TermsAndConditions' component={TermsAndConditions} options={{ header: () => { return (<BackHeader />) } }} />
@@ -275,6 +285,7 @@ export default function App() {
             </I18nextProvider>
           </PersistQueryClientProvider>
           </ThemedSafeArea>
+          </GlobalAudioProvider>
         </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

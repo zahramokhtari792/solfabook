@@ -1,5 +1,7 @@
 import * as React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { useNavigation } from '@react-navigation/native';
+import GlobalAudioMiniPlayer from '../components/radio/GlobalAudioMiniPlayer';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import Home from './home/Home';
@@ -29,7 +31,9 @@ export default function MainLayout() {
     const lang = i18n.resolvedLanguage ?? i18n.language ?? 'en';
     const isOnline = useInternetStatus();
     const { colors, isDark } = useAppTheme();
+    const navigation = useNavigation();
     return (
+        <>
         <Tab.Navigator
             initialRouteName='Home'
             backBehavior='initialRoute'
@@ -87,6 +91,11 @@ export default function MainLayout() {
             />}
 
         </Tab.Navigator >
+        <GlobalAudioMiniPlayer
+            bottomOffset={Platform.OS === 'web' ? 78 : 84}
+            onOpen={podcast => navigation.navigate('PodcastDetails', { podcastId: podcast?.id, podcast })}
+        />
+        </>
     )
 }
 

@@ -178,3 +178,22 @@ export const themePalettes = Object.freeze({
         textInputBackground: '#242424'
     }),
 });
+
+// Compatibility palette for legacy radio widgets; new screens should use useAppTheme.
+const asRgba = (value, opacity = 1) => {
+    const color = String(value || '#000000');
+    const match = color.match(/^#([0-9a-f]{6})$/i);
+    if (match) {
+        const hex = match[1];
+        const red = parseInt(hex.slice(0, 2), 16);
+        const green = parseInt(hex.slice(2, 4), 16);
+        const blue = parseInt(hex.slice(4, 6), 16);
+        return 'rgba(' + red + ', ' + green + ', ' + blue + ', ' + Math.max(0, Math.min(1, opacity)) + ')';
+    }
+    return color;
+};
+export const getThemeColors = () => {
+    const colors = themePalettes.light;
+    const values = [colors.primary, colors.textSecondary, colors.onPrimary, colors.textMuted, colors.surface, colors.background, colors.danger, colors.success, colors.warning, colors.text, colors.overlay, colors.warning, colors.border, colors.inputBackground, colors.textSecondary, colors.text, colors.text, colors.surface];
+    return Object.fromEntries(values.map((value, index) => ['themeColor' + index, { color: value, bgColor: opacity => asRgba(value, opacity) }]));
+};

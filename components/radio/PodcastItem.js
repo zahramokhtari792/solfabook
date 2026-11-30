@@ -1,78 +1,69 @@
 import React, { memo, useMemo } from 'react';
-import {
-    Image,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
-} from 'react-native';
+import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useSelector } from 'react-redux';
-import { getThemeColors } from '../../theme/Color';
-import { makeStylesByGender } from '../../styles/NewStyles';
-import { imageUriDl } from '../../services/URL';
+import { useTranslation } from 'react-i18next';
+import { useAppTheme } from '../../context/ThemeProvider';
+import { useNewStyles } from '../../styles/NewStyles';
+import { formatJalaliDate } from '../../helpers/Common';
+import { resolveDlUrl } from '../../services/URL';
 
 const PodcastItem = ({ podcast, onPress }) => {
-    const user = useSelector(state => state?.user?.data);
-
-    const NewStyles = useMemo(() => makeStylesByGender(user?.gender, 'fa'), [user?.gender]);
-
-    const colorPallet = useMemo(() => getThemeColors(user?.gender), [user?.gender]);
-
-    const style = useMemo(() => makeLocalStyles(colorPallet), [colorPallet]);
-
-    const imageUrl = podcast?.image_url ? `${imageUriDl}/${podcast.image_url}` : null;
+    const { i18n, t } = useTranslation();
+    const lang = i18n.resolvedLanguage ?? i18n.language ?? 'fa';
+    const NewStyles = useNewStyles(lang);
+    const { colors } = useAppTheme();
+    const styles = useMemo(() => makeStyles(colors), [colors]);
+    const image = resolveDlUrl(podcast?.image_url);
+    const publishedDate = formatJalaliDate(podcast?.published_at, lang);
 
     return (
-        <TouchableOpacity onPress={() => onPress?.(podcast)} style={[style.container, NewStyles.border10]}>
-            <View style={[NewStyles.row, style.row]}>
-                <View style={[style.imageContainer, NewStyles.border10]}>
-                    {imageUrl ? (<Image source={{ uri: imageUrl }} style={style.image} resizeMode="cover" />) : (
-                        <View style={[style.imagePlaceholder, NewStyles.center]}>
-                            <Ionicons
-                                name="mic-outline"
-                                size={30}
-                                color={colorPallet.themeColor3.bgColor(1)}
-                            />
+        <TouchableOpacity
+            activeOpacity={0.78}
+            disabled={!onPress}
+            onPress={() => onPress?.(podcast)}
+            style={[styles.item, NewStyles.row]}
+            accessibilityRole="button"
+            accessibilityLabel={`${t('Play podcast')}: ${podcast?.title ?? ''}`}
+        >
+            <View style={[styles.coverFrame, NewStyles.border8]}>
+                {image ? (
+                    <Image source={{ uri: image }} style={styles.cover} resizeMode="cover" />
+                ) : (
+                    <View style={[styles.cover, styles.placeholder, NewStyles.center]}>
+                        <Ionicons name="headset-outline" size={27} color={colors.textMuted} />
+                    </View>
+                )}
+            </View>
+
+            <View style={styles.details}>
+                <Text style={[NewStyles.title10, styles.title]} numberOfLines={2}>
+                    {podcast?.title}
+                </Text>
+                <View style={[NewStyles.row, styles.metadata]}>
+                    {publishedDate ? (
+                        <View style={[NewStyles.row, styles.metaItem]}>
+                            <Ionicons name="calendar-outline" size={13} color={colors.textMuted} />
+                            <Text style={[NewStyles.text3, styles.metaText]}>{publishedDate}</Text>
                         </View>
-                    )}
-                </View>
-
-                <View style={style.content}>
-                    <Text style={NewStyles.text} numberOfLines={1}> {podcast?.title} </Text>
-
-                    <View style={[NewStyles.row, style.information]}>
-                        <View style={[NewStyles.row, style.informationItem]}>
-                            <Ionicons name="time-outline" size={14} color={colorPallet.themeColor0.bgColor(1)} />
-                            <Text style={NewStyles.text}> {formatDuration(podcast?.duration)} </Text>
-                        </View>
-
-                        <View style={[NewStyles.row, style.informationItem,]}>
-                            <Ionicons name="headset-outline" size={14} color={colorPallet.themeColor0.bgColor(1)} />
-
-                            <Text style={NewStyles.text}> {formatCount(podcast?.play_count)} </Text>
-                        </View>
-
-                        <View style={[NewStyles.row, style.informationItem]}
-                        >
-                            <Ionicons
-                                name="heart-outline"
-                                size={14}
-                                color={colorPallet.themeColor0.bgColor(1)}
-                            />
-
-                            <Text style={NewStyles.text}>
-                                {formatCount(podcast?.like_count)}
-                            </Text>
-                        </View>
+                    ) : null}
+                    <View style={[NewStyles.row, styles.metaItem]}>
+                        <Ionicons name="time-outline" size={13} color={colors.textMuted} />
+                        <Text style={[NewStyles.text3, styles.metaText]}>{formatDuration(podcast?.duration, lang)}</Text>
+                    </View>
+                    <View style={[NewStyles.row, styles.metaItem]}>
+                        <Ionicons name="headset-outline" size={13} color={colors.textMuted} />
+                        <Text style={[NewStyles.text3, styles.metaText]}>{formatCount(podcast?.play_count, lang)}</Text>
                     </View>
                 </View>
+                {!!podcast?.short_description ? (
+                    <Text style={[NewStyles.text3, styles.description]} numberOfLines={1}>
+                        {podcast.short_description}
+                    </Text>
+                ) : null}
+            </View>
 
-                <Ionicons
-                    name="chevron-back"
-                    size={20}
-                    color={colorPallet.themeColor0.bgColor(1)}
-                />
+            <View style={[styles.play, NewStyles.center]}>
+                <Ionicons name="play" size={17} color={colors.textSecondary} />
             </View>
         </TouchableOpacity>
     );
@@ -80,94 +71,52 @@ const PodcastItem = ({ podcast, onPress }) => {
 
 export default memo(PodcastItem);
 
-const formatDuration = seconds => {
-    const totalSeconds = Number(seconds ?? 0);
-
-    if (!Number.isFinite(totalSeconds) || totalSeconds <= 0) {
-        return '۰۰:۰۰';
-    }
-
-    const hours = Math.floor(totalSeconds / 3600);
-    const minutes = Math.floor((totalSeconds % 3600) / 60);
-    const remainingSeconds = Math.floor(totalSeconds % 60);
-
-    const value = hours > 0 ? `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(remainingSeconds).padStart(2, '0')}` : `${String(minutes).padStart(2, '0')}:${String(remainingSeconds).padStart(2, '0')}`;
-
-    return toPersianNumber(value);
+const formatDuration = (seconds, lang = 'fa') => {
+    const value = Number(seconds ?? 0);
+    if (!Number.isFinite(value) || value <= 0) return lang === 'fa' ? '۰۰:۰۰' : lang === 'ar' ? '٠٠:٠٠' : '00:00';
+    const hours = Math.floor(value / 3600);
+    const minutes = Math.floor((value % 3600) / 60);
+    const secondsLeft = Math.floor(value % 60);
+    const formatted = hours
+        ? String(hours).padStart(2, '0') + ':' + String(minutes).padStart(2, '0') + ':' + String(secondsLeft).padStart(2, '0')
+        : String(minutes).padStart(2, '0') + ':' + String(secondsLeft).padStart(2, '0');
+    const language = String(lang).toLowerCase().split('-')[0];
+    const digits = language === 'fa' ? '۰۱۲۳۴۵۶۷۸۹' : language === 'ar' ? '٠١٢٣٤٥٦٧٨٩' : null;
+    return digits ? formatted.replace(/\d/g, digit => digits[Number(digit)]) : formatted;
 };
 
-const formatCount = count => {
-    const number = Number(count ?? 0);
-
-    if (!Number.isFinite(number)) {
-        return '۰';
-    }
-
-    return toPersianNumber(
-        number.toLocaleString('en-US'),
-    );
+const formatCount = (value, lang) => {
+    const count = Number(value ?? 0);
+    return Number.isFinite(count) ? count.toLocaleString(lang || 'fa') : (lang === 'fa' ? '۰' : lang === 'ar' ? '٠' : '0');
 };
 
-const toPersianNumber = value =>
-    String(value).replace(
-        /\d/g,
-        digit => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)],
-    );
 
-const makeLocalStyles = colorPallet =>
-    StyleSheet.create({
-        container: {
-            padding: 10,
-        },
 
-        row: {
-            flex: 1,
-            gap: 10,
-        },
-
-        imageContainer: {
-            width: 60,
-            height: 60,
-            overflow: 'hidden',
-            position: 'relative',
-            backgroundColor: colorPallet.themeColor3.bgColor(0.1),
-        },
-
-        image: {
-            width: '100%',
-            height: '100%',
-        },
-
-        imagePlaceholder: {
-            width: '100%',
-            height: '100%',
-        },
-
-        playIcon: {
-            width: 30,
-            height: 30,
-            position: 'absolute',
-            right: 6,
-            bottom: 6,
-            backgroundColor: colorPallet.themeColor0.bgColor(1),
-        },
-
-        content: {
-            flex: 1,
-            paddingVertical: 2,
-        },
-
-        description: {
-            marginTop: 3,
-            lineHeight: 20,
-        },
-
-        information: {
-            gap: 12,
-            marginTop: 6,
-        },
-
-        informationItem: {
-            gap: 4,
-        },
-    });
+const makeStyles = colors => StyleSheet.create({
+    item: {
+        minHeight: 104,  
+        gap: 14,
+        paddingVertical: 10,
+        paddingHorizontal: 2,
+    },
+    coverFrame: {
+        width: 84,
+        height: 84, 
+    },
+    cover: { width: '100%', height: '100%' },
+    placeholder: { backgroundColor: colors.inputBackground },
+    details: { flex: 1, minWidth: 0, gap: 7 },
+    title: { fontSize: 14, lineHeight: 21 },
+    metadata: { flexWrap: 'wrap', gap: 10 },
+    metaItem: { alignItems: 'center', gap: 4 },
+    metaText: { color: colors.textMuted, fontSize: 11 },
+    description: { color: colors.textSecondary, fontSize: 12 },
+    play: {
+        width: 34,
+        height: 34,
+        borderRadius: 17,
+        borderWidth: 1.5,
+        borderColor: colors.textMuted,
+        marginHorizontal: 3,
+    },
+});

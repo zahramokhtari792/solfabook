@@ -77,6 +77,7 @@ const Account = ({ navigation }) => {
           </View>
         </View>}
         {user?.apple_check != 1 && <OptionsComponents txt={t('Bookmarked words')} icon={'bookmarks'} onPress={() => { navigation.navigate('BookmarkedWords') }} />}
+        <OptionsComponents txt={t('Favorite podcasts')} icon={'heart'} onPress={() => { navigation.navigate('FavoritePodcasts') }} />
         {user?.apple_check != 1 && <OptionsComponents txt={t('Withdraw Requests')} icon={'arrow-up-circle'} onPress={() => { navigation.navigate('Decrease') }} />}
         <OptionsComponents txt={t('Language')} icon={'language'} onPress={() => { navigation.navigate('Language') }} />
         <OptionsComponents txt={t('Settings')} icon={'settings'} onPress={() => { navigation.navigate('Settings') }} />

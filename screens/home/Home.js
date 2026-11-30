@@ -12,6 +12,7 @@ import ShowAlbumHome from './ShowAlbumHome'
 import Blogs from './Blogs'
 import DictionaryHome from './DictionaryHome'
 import MusicalHomeSection from '../musicalinstrument/MusicalHomeSection'
+import PodcastCategoriesHome from './PodcastCategoriesHome'
 import { useTranslation } from 'react-i18next'
 import RewardedAdEntry from '../../components/RewardedAdEntry';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -87,6 +88,7 @@ const Home = () => {
                 </View>}
               {item?.type == 'File' && <HomeProductList data={item?.data} title={t(item?.title)} />}
               {item?.type == 'Album' && <ShowAlbumHome data={item?.data} title={t(item?.title)} />}
+              {item?.type == 'PodcastCategory' && item?.data?.length > 0 && <PodcastCategoriesHome data={item?.data} title={t(item?.title)} />}
               {item?.type == 'Dictionary' && <DictionaryHome data={item?.data} dataDark={item?.data_dark} title={t(item?.title)} />}
               {item?.type == 'Blog' && <Blogs data={item?.data} title={t(item?.title)} />}
               {item?.type == 'MusicalInstrument' && item?.data?.length > 0 && <MusicalHomeSection data={item} title={t(item?.title)} />}

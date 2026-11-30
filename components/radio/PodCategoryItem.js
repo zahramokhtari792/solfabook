@@ -1,59 +1,82 @@
 import React, { memo, useMemo } from 'react';
 import {
     Image,
+    Pressable,
     StyleSheet,
     Text,
-    TouchableOpacity,
     View,
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useSelector } from 'react-redux';
-import { getThemeColors } from '../../theme/Color';
-import { makeStylesByGender } from '../../styles/NewStyles';
-import { imageUriDl } from '../../services/URL';
+import { useTranslation } from 'react-i18next';
+import { useAppTheme } from '../../context/ThemeProvider';
+import { useNewStyles, deviceWidth } from '../../styles/NewStyles';
+import { resolveDlUrl } from '../../services/URL';
 
-const PodCategoryItem = ({ category, onPress, }) => {
-    const user = useSelector(state => state?.user?.data);
-
-    const NewStyles = useMemo(() => makeStylesByGender(user?.gender, 'fa'), [user?.gender]);
-
-    const colorPallet = useMemo(() => getThemeColors(user?.gender), [user?.gender]);
-
-    const style = useMemo(() => makeLocalStyles(colorPallet), [colorPallet]);
-
-
-    const podcastCount =
-        category?.podcasts_count ??
-        category?.podcast_count ??
-        null;
-
+const PodCategoryItem = ({ category, onPress }) => {
+    const { i18n, t } = useTranslation();
+    const lang = i18n.resolvedLanguage ?? i18n.language ?? 'fa';
+    const NewStyles = useNewStyles(lang);
+    const { colors } = useAppTheme();
+    const style = useMemo(() => makeLocalStyles(colors), [colors]);
+    const imageUrl = resolveDlUrl(category?.image_url);
+    const podcastCount = category?.podcasts_count ?? category?.podcast_count;
 
     return (
-        <TouchableOpacity onPress={() => onPress?.(category)}>
-            <View style={[NewStyles.row, { gap: 10 }]}>
-                <View style={[{ height: 60, width: 60, backgroundColor: colorPallet.themeColor1.bgColor(1) }, NewStyles.border100]}>
-                    <Image
-                        source={{ uri: `${imageUriDl}/${category.image_url}` }}
-                        style={style.image}
-                        resizeMode="cover"
-                    />
-                </View>
-                <Text style={NewStyles.title}> {category.title} </Text>
+        <Pressable
+            onPress={() => onPress?.(category)}
+            style={[style.container, NewStyles.border10,]}
+            accessibilityRole="button"
+            accessibilityLabel={category?.title}
+        >
+            <View style={[style.imageContainer, NewStyles.border8, { width: deviceWidth * 0.45 }]}>
+                {imageUrl ? (
+                    <Image source={{ uri: imageUrl }} style={style.image} resizeMode="cover" />
+                ) : (
+                    <View style={[style.placeholder, NewStyles.center]}>
+                        <Ionicons name="headset-outline" size={26} color={colors.textMuted} />
+                    </View>
+                )}
             </View>
 
-        </TouchableOpacity>
+            <View style={[style.content, { width: deviceWidth * 0.45, alignItems: "center", }]}>
+                <Text style={[NewStyles.text10, { textAlign: "center", fontSize: 12, }]} numberOfLines={2}>
+                    {category?.title}
+                </Text>
+                {podcastCount !== null && podcastCount !== undefined ? (
+                    <Text style={[NewStyles.text3, style.count]}>
+                        {Number(podcastCount).toLocaleString(lang)} {t('Podcasts count')}
+                    </Text>
+                ) : null}
+            </View>
+
+
+        </Pressable>
     );
 };
 
 export default memo(PodCategoryItem);
 
-
-
-const makeLocalStyles = colorPallet =>
-    StyleSheet.create({
-        image: {
-            height: 65,
-            width: 65,
-        }
-
-    });
+const makeLocalStyles = colors => StyleSheet.create({
+    container: {
+        gap: 12,
+    },
+    imageContainer: {
+        aspectRatio: 1,
+        backgroundColor: colors.inputBackground,
+    },
+    image: {
+        width: '100%',
+        height: '100%',
+        borderRadius: 5
+    },
+    placeholder: {
+        width: '100%',
+        height: '100%',
+    },
+    content: {
+        gap: 3,
+    },
+    count: {
+        fontSize: 12,
+    },
+});

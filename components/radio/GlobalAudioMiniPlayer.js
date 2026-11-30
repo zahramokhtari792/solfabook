@@ -9,182 +9,111 @@ import {
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useSelector } from 'react-redux';
-import { getThemeColors } from '../../theme/Color';
-import { makeStylesByGender } from '../../styles/NewStyles';
+import { useTranslation } from 'react-i18next';
+import { useAppTheme } from '../../context/ThemeProvider';
+import { useNewStyles } from '../../styles/NewStyles';
 import { useGlobalAudio } from '../../providers/GlobalAudioProvider';
-import { imageUriDl } from '../../services/URL';
+import { resolveDlUrl } from '../../services/URL';
 
 const GlobalAudioMiniPlayer = ({ bottomOffset = 90, onOpen, visible = true }) => {
     const insets = useSafeAreaInsets();
-
-    const user = useSelector(state => state?.user?.data);
-
-    const NewStyles = useMemo(() => makeStylesByGender(user?.gender, 'fa'), [user?.gender]);
-
-    const colorPallet = useMemo(() => getThemeColors(user?.gender), [user?.gender]);
-
-    const style = useMemo(() => makeLocalStyles(colorPallet), [colorPallet]);
-
+    const { i18n, t } = useTranslation();
+    const lang = i18n.resolvedLanguage ?? i18n.language ?? 'fa';
+    const NewStyles = useNewStyles(lang);
+    const { colors } = useAppTheme();
+    const style = useMemo(() => makeLocalStyles(colors), [colors]);
     const { currentPodcast, paused, buffering, currentTime, duration, togglePlayback, closePlayer } = useGlobalAudio();
 
-    if (!currentPodcast || !visible || !user) {
-        return null;
-    }
-
+    if (!currentPodcast || !visible) return null;
     const progress = duration > 0 ? Math.min(Math.max(currentTime / duration, 0), 1) : 0;
+    const imageUrl = resolveDlUrl(currentPodcast?.image_url);
 
     return (
-        <View pointerEvents="box-none" style={[StyleSheet.absoluteFill,]}>
-            <View
-                style={[
-                    style.container,
-                    NewStyles.border100,
-                    NewStyles.shadow,
-                    { bottom: insets.bottom + bottomOffset },
-                ]}
-            >
+        <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+            <View style={[style.container, NewStyles.border10, NewStyles.shadow, { bottom: insets.bottom + bottomOffset }]}>
                 <View style={style.progressTrack}>
-                    <View
-                        style={[
-                            style.progressValue,
-                            { width: `${progress * 100}%` },
-                        ]}
-                    />
+                    <View style={[style.progressValue, { width: (progress * 100) + '%' }]} />
                 </View>
-
-                <TouchableOpacity
-                    activeOpacity={0.85}
-                    style={[
-                        NewStyles.row,
-                        style.content,
-                    ]}
-                    onPress={() =>
-                        onOpen?.(currentPodcast)
-                    }
-                    disabled={!onOpen}
-                >
-                    <View style={[NewStyles.center, NewStyles.shadow, NewStyles.border100, { elevation: 10, shadowColor: colorPallet.themeColor0.bgColor(1) }]}>
-                        <Image
-                            source={{
-                                uri: resolveMediaUrl(currentPodcast?.image_url),
-                            }}
-                            style={[
-                                style.image,
-                                NewStyles.border100,
-                            ]}
-                        />
-                    </View>
-
-                    <View style={style.textContainer}>
-                        <Text style={[NewStyles.title, { color: colorPallet.themeColor16.bgColor(1) }]} numberOfLines={1}> {currentPodcast?.title} </Text>
-
-                        <Text style={[NewStyles.text3, style.category,]} numberOfLines={1}> {currentPodcast?.category?.title} </Text>
-                    </View>
-
+                <View style={[NewStyles.row, style.content]}>
                     <TouchableOpacity
-                        style={[style.controlButton, NewStyles.center, NewStyles.border100]}
-                        onPress={event => { event?.stopPropagation?.(); togglePlayback(); }}
+                        activeOpacity={0.85}
+                        style={[NewStyles.row, style.details]}
+                        onPress={() => onOpen?.(currentPodcast)}
                     >
-                        {buffering ? (
-                            <ActivityIndicator size="small" color={colorPallet.themeColor4.bgColor(1)} />
-                        ) : (
-                            <Ionicons name={paused ? 'play' : 'pause'} size={20} color={colorPallet.themeColor4.bgColor(1)} />
+                        {imageUrl ? <Image source={{ uri: imageUrl }} style={[style.image, NewStyles.border8]} /> : (
+                            <View style={[style.image, style.placeholder, NewStyles.center, NewStyles.border8]}>
+                                <Ionicons name="headset-outline" size={22} color={colors.textMuted} />
+                            </View>
+                        )}
+                        <View style={style.textContainer}>
+                            <Text style={NewStyles.title10} numberOfLines={1}>{currentPodcast?.title}</Text>
+                            <Text style={NewStyles.text3} numberOfLines={1}>{currentPodcast?.category?.title || t('Podcast')}</Text>
+                        </View>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={[style.controlButton, NewStyles.center, NewStyles.border100]} onPress={togglePlayback}>
+                        {buffering ? <ActivityIndicator size="small" color={colors.onPrimary} /> : (
+                            <Ionicons name={paused ? 'play' : 'pause'} size={19} color={colors.onPrimary} />
                         )}
                     </TouchableOpacity>
-
-                    <TouchableOpacity
-                        style={[
-                            style.closeButton,
-                            NewStyles.center,
-                        ]}
-                        onPress={event => {
-                            event?.stopPropagation?.();
-                            closePlayer();
-                        }}
-                    >
-                        <Ionicons
-                            name="close"
-                            size={21}
-                            color={colorPallet
-                                .themeColor3
-                                .bgColor(1)}
-                        />
+                    <TouchableOpacity style={[style.closeButton, NewStyles.center]} onPress={closePlayer}>
+                        <Ionicons name="close" size={20} color={colors.textMuted} />
                     </TouchableOpacity>
-                </TouchableOpacity>
+                </View>
             </View>
         </View>
     );
 };
 
-const resolveMediaUrl = value => {
-    const normalizedValue = String(value ?? '').trim();
-
-    if (!normalizedValue) {
-        return '';
-    }
-
-    if (/^https?:\/\//i.test(normalizedValue)) {
-        return normalizedValue;
-    }
-
-    return `${imageUriDl}/${normalizedValue.replace(/^\/+/, '')}`;
-};
-
 export default memo(GlobalAudioMiniPlayer);
 
-const makeLocalStyles = colorPallet =>
-    StyleSheet.create({
-        container: {
-            width: '90%',
-            // minHeight: 68,
-            position: 'absolute',
-            alignSelf: 'center',
-            overflow: 'hidden',
-            backgroundColor: colorPallet.themeColor17.bgColor(1),
-            borderWidth: StyleSheet.hairlineWidth,
-            borderColor: colorPallet.themeColor3.bgColor(0.2),
-        },
-
-        progressTrack: {
-            width: '100%',
-            height: 2,
-            backgroundColor: colorPallet.themeColor3.bgColor(0.18),
-        },
-
-        progressValue: {
-            height: 2,
-            backgroundColor: colorPallet.themeColor16.bgColor(1),
-        },
-
-        content: {
-            minHeight: 66,
-            paddingHorizontal: 8,
-            gap: 9,
-        },
-
-        image: {
-            width: 48,
-            height: 48,
-        },
-
-        textContainer: {
-            flex: 1,
-            gap: 2,
-        },
-
-        category: {
-            fontSize: 10,
-        },
-
-        controlButton: {
-            width: 39,
-            height: 39,
-            backgroundColor: colorPallet.themeColor16.bgColor(1),
-        },
-
-        closeButton: {
-            width: 28,
-            height: 42,
-        },
-    });
+const makeLocalStyles = colors => StyleSheet.create({
+    container: {
+        width: '94%',
+        position: 'absolute',
+        alignSelf: 'center',
+        overflow: 'hidden',
+        backgroundColor: colors.surface,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: colors.border,
+    },
+    progressTrack: {
+        width: '100%',
+        height: 2,
+        backgroundColor: colors.border,
+    },
+    progressValue: {
+        height: 2,
+        backgroundColor: colors.primary,
+    },
+    content: {
+        minHeight: 66,
+        paddingHorizontal: 9,
+        gap: 9,
+    },
+    details: {
+        flex: 1,
+        minWidth: 0,
+        gap: 9,
+    },
+    image: {
+        width: 46,
+        height: 46,
+    },
+    placeholder: {
+        backgroundColor: colors.inputBackground,
+    },
+    textContainer: {
+        flex: 1,
+        minWidth: 0,
+        gap: 2,
+    },
+    controlButton: {
+        width: 38,
+        height: 38,
+        backgroundColor: colors.primary,
+    },
+    closeButton: {
+        width: 28,
+        height: 38,
+    },
+});
