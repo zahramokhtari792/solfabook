@@ -25,6 +25,7 @@ import Slider from '@react-native-community/slider';
 import { useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../context/ThemeProvider';
+import { useLoginModal } from '../../context/LoginProvider';
 import {
     deviceWidth,
     useNewStyles,
@@ -73,6 +74,7 @@ const PodcastDetails = ({
     const token = useSelector(
         state => state?.auth?.token,
     );
+    const { showModal: showLoginModal } = useLoginModal();
 
     const { colors } = useAppTheme();
     const style = useMemo(() => makeLocalStyles(colors), [colors]);
@@ -574,6 +576,13 @@ const PodcastDetails = ({
                 return;
             }
 
+            // Liking a podcast is an authenticated action. Ask guests to sign in
+            // before applying optimistic UI changes or calling the API.
+            if (!token) {
+                showLoginModal();
+                return;
+            }
+
             const previousPodcast = podcast;
 
             const wasLiked = Boolean(
@@ -667,6 +676,7 @@ const PodcastDetails = ({
             isCurrent,
             likeLoading,
             podcast,
+            showLoginModal,
             token,
             updateCurrentPodcast,
         ],
