@@ -504,5 +504,8 @@
     "About this podcast": "درباره این پادکست",
     "Podcast details could not be loaded.": "دریافت جزئیات پادکست با خطا مواجه شد.",
     "The requested podcast could not be loaded.": "دریافت پادکست موردنظر با خطا مواجه شد.",
-    "Podcasts count": "پادکست"
+    "Podcasts count": "پادکست",
+    "Unable to load favorite podcasts": "دریافت پادکست‌های موردعلاقه با خطا مواجه شد.",
+    "No favorite podcasts yet": "هنوز پادکست موردعلاقه‌ای ندارید",
+    "Tap the heart icon on a podcast to add it to your favorites.": "برای افزودن پادکست به این فهرست، آیکن قلب در صفحه جزئیات آن را لمس کنید."
 }
