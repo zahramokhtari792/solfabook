@@ -17,30 +17,20 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
+import { useTranslation } from 'react-i18next';
+import { useAppTheme } from '../../context/ThemeProvider';
+import { useNewStyles } from '../../styles/NewStyles';
 import PodcastItem from '../../components/radio/PodcastItem';
 import { getFavoritePodcasts } from '../../services/radioApi';
-import { makeStylesByGender } from '../../styles/NewStyles';
-import { getThemeColors } from '../../theme/Color';
 import Loader from '../../components/Loader';
 
 const FavoritePodcasts = ({ navigation }) => {
+    const { t, i18n } = useTranslation();
+    const lang = i18n.resolvedLanguage ?? i18n.language ?? 'fa';
+    const NewStyles = useNewStyles(lang);
+    const { colors } = useAppTheme();
     const token = useSelector(state => state?.auth?.token);
-    const user = useSelector(state => state?.user?.data);
-
-    const NewStyles = useMemo(
-        () => makeStylesByGender(user?.gender, 'fa'),
-        [user?.gender],
-    );
-
-    const colorPallet = useMemo(
-        () => getThemeColors(user?.gender),
-        [user?.gender],
-    );
-
-    const style = useMemo(
-        () => makeLocalStyles(colorPallet),
-        [colorPallet],
-    );
+    const style = useMemo(() => makeLocalStyles(colors), [colors]);
 
     const mountedRef = useRef(false);
     const requestControllerRef = useRef(null);
@@ -67,10 +57,7 @@ const FavoritePodcasts = ({ navigation }) => {
             const isRefresh = mode === 'refresh';
 
             if (isLoadMore) {
-                if (
-                    loadingMoreRef.current ||
-                    !nextUrlRef.current
-                ) {
+                if (loadingMoreRef.current || !nextUrlRef.current) {
                     return;
                 }
 
@@ -78,10 +65,7 @@ const FavoritePodcasts = ({ navigation }) => {
                 setLoadingMore(true);
             } else {
                 requestControllerRef.current?.abort();
-
-                requestControllerRef.current =
-                    new AbortController();
-
+                requestControllerRef.current = new AbortController();
                 nextUrlRef.current = null;
 
                 if (isRefresh) {
@@ -96,9 +80,7 @@ const FavoritePodcasts = ({ navigation }) => {
             try {
                 const result = await getFavoritePodcasts({
                     token,
-                    nextUrl: isLoadMore
-                        ? nextUrlRef.current
-                        : null,
+                    nextUrl: isLoadMore ? nextUrlRef.current : null,
                     signal: requestControllerRef.current?.signal,
                 });
 
@@ -109,19 +91,14 @@ const FavoritePodcasts = ({ navigation }) => {
                 if (isLoadMore) {
                     setPodcasts(currentPodcasts => {
                         const podcastMap = new Map(
-                            currentPodcasts.map(item => [
-                                item?.id,
-                                item,
-                            ]),
+                            currentPodcasts.map(item => [String(item?.id), item]),
                         );
 
                         result.podcasts.forEach(item => {
-                            podcastMap.set(item?.id, item);
+                            podcastMap.set(String(item?.id), item);
                         });
 
-                        return Array.from(
-                            podcastMap.values(),
-                        );
+                        return Array.from(podcastMap.values());
                     });
                 } else {
                     setPodcasts(result.podcasts);
@@ -140,12 +117,11 @@ const FavoritePodcasts = ({ navigation }) => {
                     return;
                 }
 
-                const message =
+                setError(
                     requestError?.response?.data?.message ??
                     requestError?.message ??
-                    'دریافت پادکست‌های مورد علاقه با خطا مواجه شد.';
-
-                setError(message);
+                    t('Unable to load favorite podcasts'),
+                );
             } finally {
                 if (!mountedRef.current) {
                     return;
@@ -157,7 +133,7 @@ const FavoritePodcasts = ({ navigation }) => {
                 loadingMoreRef.current = false;
             }
         },
-        [token],
+        [t, token],
     );
 
     useFocusEffect(
@@ -191,10 +167,6 @@ const FavoritePodcasts = ({ navigation }) => {
         [navigation],
     );
 
-    const handleSignIn = useCallback(() => {
-        navigation?.navigate('SignInLanding');
-    }, [navigation]);
-
     const renderPodcast = useCallback(
         ({ item }) => (
             <PodcastItem
@@ -219,25 +191,21 @@ const FavoritePodcasts = ({ navigation }) => {
             <View style={style.footerLoader}>
                 <ActivityIndicator
                     size="small"
-                    color={colorPallet.themeColor0.bgColor(1)}
+                    color={colors.primary}
                 />
             </View>
         );
-    }, [
-        colorPallet,
-        loadingMore,
-        style.footerLoader,
-    ]);
-
+    }, [colors.primary, loadingMore, style.footerLoader]);
 
     if (loading) {
-        return (
-            <Loader />
-        );
+        return <Loader />;
     }
 
     return (
-        <SafeAreaView style={NewStyles.container} edges={{ top: 'off', bottom: 'additive' }}>
+        <SafeAreaView
+            style={NewStyles.container}
+            edges={{ top: 'off', bottom: 'additive' }}
+        >
             <FlatList
                 data={podcasts}
                 renderItem={renderPodcast}
@@ -245,32 +213,48 @@ const FavoritePodcasts = ({ navigation }) => {
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={[
                     style.listContent,
-                    podcasts.length === 0 &&
-                    style.emptyListContent,
+                    podcasts.length === 0 && style.emptyListContent,
                 ]}
                 ItemSeparatorComponent={() => (
                     <View style={style.separator} />
                 )}
-                ListEmptyComponent={error ? null : () => (
+                ListEmptyComponent={error ? null : (
                     <View style={style.emptyContainer}>
-                        <View style={[style.emptyIcon, NewStyles.center, NewStyles.border100]}>
-                            <Ionicons name="heart-outline" size={42} color={colorPallet.themeColor0.bgColor(1)} />
+                        <View style={[
+                            style.emptyIcon,
+                            NewStyles.center,
+                            NewStyles.border100,
+                        ]}>
+                            <Ionicons
+                                name="heart-outline"
+                                size={38}
+                                color={colors.primary}
+                            />
                         </View>
 
-                        <Text style={[NewStyles.title, style.messageTitle]}> هنوز پادکست مورد علاقه‌ای ندارید </Text>
+                        <Text style={[NewStyles.title10, style.messageTitle]}>
+                            {t('No favorite podcasts yet')}
+                        </Text>
 
-                        <Text style={[NewStyles.text, style.messageText]}> با لمس آیکن قلب در صفحه جزئیات، پادکست‌ها به این فهرست اضافه می‌شوند. </Text>
+                        <Text style={[NewStyles.text3, style.messageText]}>
+                            {t('Tap the heart icon on a podcast to add it to your favorites.')}
+                        </Text>
                     </View>
                 )}
                 ListHeaderComponent={error ? (
                     <View style={[style.errorBox, NewStyles.border10]}>
-                        <Text style={[NewStyles.text, style.errorText]}> {error} </Text>
+                        <Text style={[NewStyles.text3, style.errorText]}>
+                            {error}
+                        </Text>
 
                         <TouchableOpacity
                             style={[style.retryButton, NewStyles.border100]}
                             onPress={() => fetchFavorites()}
+                            activeOpacity={0.82}
                         >
-                            <Text style={NewStyles.text}> تلاش دوباره </Text>
+                            <Text style={NewStyles.text4}>
+                                {t('Retry')}
+                            </Text>
                         </TouchableOpacity>
                     </View>
                 ) : null}
@@ -279,10 +263,8 @@ const FavoritePodcasts = ({ navigation }) => {
                     <RefreshControl
                         refreshing={refreshing}
                         onRefresh={handleRefresh}
-                        tintColor={colorPallet.themeColor0.bgColor(1)}
-                        colors={[
-                            colorPallet.themeColor0.bgColor(1),
-                        ]}
+                        tintColor={colors.primary}
+                        colors={[colors.primary]}
                     />
                 }
                 onEndReached={handleLoadMore}
@@ -298,93 +280,78 @@ const FavoritePodcasts = ({ navigation }) => {
 
 export default FavoritePodcasts;
 
-const makeLocalStyles = colorPallet =>
-    StyleSheet.create({
-        centered: {
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: '8%',
-        },
+const makeLocalStyles = colors => StyleSheet.create({
+    listContent: {
+        paddingHorizontal: 16,
+        paddingTop: 12,
+        paddingBottom: 120,
+    },
 
-        listContent: {
-            paddingHorizontal: '5%',
-            paddingTop: 10,
-            paddingBottom: 120,
-        },
+    emptyListContent: {
+        flexGrow: 1,
+    },
 
-        emptyListContent: {
-            flexGrow: 1,
-        },
+    separator: {
+        height: StyleSheet.hairlineWidth,
+        backgroundColor: colors.border,
+        marginVertical: 3,
+    },
 
-        separator: {
-            height: StyleSheet.hairlineWidth,
-            backgroundColor: colorPallet.themeColor1.bgColor(1),
-            marginVertical: 1,
-        },
+    footerLoader: {
+        height: 65,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
 
-        footerLoader: {
-            height: 65,
-            alignItems: 'center',
-            justifyContent: 'center',
-        },
+    emptyContainer: {
+        flex: 1,
+        minHeight: 360,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: '8%',
+        gap: 8,
+    },
 
-        emptyContainer: {
-            flex: 1,
-            minHeight: 360,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: '8%',
-        },
+    emptyIcon: {
+        width: 78,
+        height: 78,
+        marginBottom: 10,
+        backgroundColor: colors.optionSurface,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: colors.border,
+    },
 
-        emptyIcon: {
-            width: 84,
-            height: 84,
-            marginBottom: 18,
-            backgroundColor: colorPallet.themeColor0.bgColor(0.12),
-        },
+    messageTitle: {
+        textAlign: 'center',
+        marginBottom: 2,
+    },
 
-        messageCard: {
-            width: '100%',
-            padding: 24,
-            alignItems: 'center',
-            backgroundColor: colorPallet.themeColor1.bgColor(0.65),
-        },
+    messageText: {
+        textAlign: 'center',
+        lineHeight: 24,
+        color: colors.textSecondary,
+    },
 
-        messageTitle: {
-            textAlign: 'center',
-            marginBottom: 8,
-        },
+    errorBox: {
+        marginBottom: 12,
+        padding: 14,
+        alignItems: 'center',
+        gap: 8,
+        backgroundColor: colors.surface,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: colors.danger,
+    },
 
-        messageText: {
-            textAlign: 'center',
-            lineHeight: 24,
-            opacity: 0.75,
-        },
+    errorText: {
+        textAlign: 'center',
+        lineHeight: 22,
+        color: colors.danger,
+    },
 
-        primaryButton: {
-            minWidth: 180,
-            height: 46,
-            marginTop: 20,
-            paddingHorizontal: 20,
-            backgroundColor: colorPallet.themeColor0.bgColor(0.25),
-        },
-
-        errorBox: {
-            marginBottom: 10,
-            padding: 12,
-            alignItems: 'center',
-            backgroundColor: colorPallet.themeColor6.bgColor(0.12),
-        },
-
-        errorText: {
-            textAlign: 'center',
-            lineHeight: 22,
-        },
-
-        retryButton: {
-            marginTop: 10,
-            paddingHorizontal: 16,
-            paddingVertical: 8,
-            backgroundColor: colorPallet.themeColor0.bgColor(0.18),
-        },
-    });
+    retryButton: {
+        marginTop: 2,
+        paddingHorizontal: 18,
+        paddingVertical: 9,
+        backgroundColor: colors.primary,
+    },
+});
