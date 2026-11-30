@@ -421,5 +421,7 @@
     "The advertisement cannot be started right now. Please try again.": "لا يمكن بدء الإعلان حالياً. يُرجى المحاولة مجدداً.",
     "Could not record playback progress. Please try again.": "تعذّر تسجيل تقدّم المشاهدة. يُرجى المحاولة مجدداً.",
     "The server could not confirm the complete view. Please try again.": "تعذّر على الخادم تأكيد المشاهدة الكاملة. يُرجى المحاولة مجدداً.",
-    "The video could not be played.": "تعذّر تشغيل الفيديو."
+    "The video could not be played.": "تعذّر تشغيل الفيديو.",
+  "Podcasts": "البودكاست",
+  "See more": "عرض المزيد"
 }
