@@ -8,7 +8,7 @@ import { formatJalaliDate } from '../../helpers/Common';
 import { resolveDlUrl } from '../../services/URL';
 
 const PodcastItem = ({ podcast, onPress }) => {
-    const { i18n } = useTranslation();
+    const { i18n, t } = useTranslation();
     const lang = i18n.resolvedLanguage ?? i18n.language ?? 'fa';
     const NewStyles = useNewStyles(lang);
     const { colors } = useAppTheme();
@@ -23,7 +23,7 @@ const PodcastItem = ({ podcast, onPress }) => {
             onPress={() => onPress?.(podcast)}
             style={[styles.item, NewStyles.row]}
             accessibilityRole="button"
-            accessibilityLabel={podcast?.title}
+            accessibilityLabel={`${t('Play podcast')}: ${podcast?.title ?? ''}`}
         >
             <View style={[styles.coverFrame, NewStyles.border8]}>
                 {image ? (
@@ -87,7 +87,7 @@ const formatDuration = (seconds, lang = 'fa') => {
 
 const formatCount = (value, lang) => {
     const count = Number(value ?? 0);
-    return Number.isFinite(count) ? count.toLocaleString(lang || 'fa') : '۰';
+    return Number.isFinite(count) ? count.toLocaleString(lang || 'fa') : (lang === 'fa' ? '۰' : lang === 'ar' ? '٠' : '0');
 };
 
 
