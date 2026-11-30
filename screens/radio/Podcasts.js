@@ -84,7 +84,7 @@ const Podcasts = ({ navigation, route }) => {
 
     const header = useCallback(() => (
         <View style={styles.header}>
-            <View style={[styles.hero, NewStyles.border10]}>
+            <View style={[styles.hero, NewStyles.border10, NewStyles.row]}>
                 <View style={[styles.coverFrame, NewStyles.border8]}>
                     {cover ? <Image source={{ uri: cover }} style={styles.cover} resizeMode="cover" /> : (
                         <View style={[styles.cover, NewStyles.center]}><Ionicons name="headset-outline" size={38} color={colors.textMuted} /></View>
@@ -145,7 +145,7 @@ export default Podcasts;
 const makeStyles = (colors, wide) => StyleSheet.create({
     content: { paddingHorizontal: wide ? 28 : 16, paddingTop: 16, paddingBottom: 120, flexGrow: 1 },
     header: { marginBottom: 8 },
-    hero: { flexDirection: 'row', alignItems: 'center', gap: 18, padding: wide ? 20 : 12, backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+    hero: { gap: 18, padding: wide ? 20 : 12 },
     coverFrame: { width: wide ? 190 : 116, height: wide ? 190 : 116, overflow: 'hidden', backgroundColor: colors.inputBackground },
     cover: { width: '100%', height: '100%' },
     heroText: { flex: 1, minWidth: 0, justifyContent: 'center', gap: 12 },

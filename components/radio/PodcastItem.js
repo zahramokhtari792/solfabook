@@ -3,7 +3,7 @@ import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../context/ThemeProvider';
-import { useNewStyles } from '../../styles/NewStyles';
+import { langIsRTL, useNewStyles } from '../../styles/NewStyles';
 import { resolveDlUrl } from '../../services/URL';
 
 const PodcastItem = ({ podcast, onPress }) => {
@@ -20,7 +20,7 @@ const PodcastItem = ({ podcast, onPress }) => {
             activeOpacity={0.78}
             disabled={!onPress}
             onPress={() => onPress?.(podcast)}
-            style={styles.item}
+            style={[styles.item, NewStyles.row]}
             accessibilityRole="button"
             accessibilityLabel={podcast?.title}
         >
@@ -100,18 +100,14 @@ const formatDate = (value, lang) => {
 
 const makeStyles = colors => StyleSheet.create({
     item: {
-        minHeight: 104,
-        flexDirection: 'row',
-        alignItems: 'center',
+        minHeight: 104,  
         gap: 14,
         paddingVertical: 10,
         paddingHorizontal: 2,
     },
     coverFrame: {
         width: 84,
-        height: 84,
-        overflow: 'hidden',
-        backgroundColor: colors.inputBackground,
+        height: 84, 
     },
     cover: { width: '100%', height: '100%' },
     placeholder: { backgroundColor: colors.inputBackground },
