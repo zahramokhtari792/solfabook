@@ -60,6 +60,8 @@ const PodCategory = ({ navigation }) => {
 
             if (mountedRef.current) setCategories(result);
         } catch (requestError) {
+            console.log("requestError", requestError);
+
             if (requestError?.code !== 'ERR_CANCELED' && requestError?.name !== 'CanceledError' && mountedRef.current) {
                 setError(requestError?.response?.data?.message || requestError?.message || 'دریافت دسته‌بندی‌ها با خطا مواجه شد.');
             }
@@ -250,8 +252,9 @@ const PodCategory = ({ navigation }) => {
             <FlatList
                 data={listData}
                 renderItem={renderItem}
+                numColumns={2}
                 keyExtractor={item => String(item?.id)}
-                ListHeaderComponent={renderHeader}
+                // ListHeaderComponent={renderHeader}
                 ListFooterComponent={renderFooter}
                 ListEmptyComponent={(
                     <View style={style.emptyState}>
@@ -273,6 +276,7 @@ const PodCategory = ({ navigation }) => {
                     </View>
                 )}
                 contentContainerStyle={style.listContent}
+                columnWrapperStyle={{ gap: 10 }}
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
                 refreshControl={
@@ -324,11 +328,11 @@ const makeLocalStyles = colors => StyleSheet.create({
         backgroundColor: colors.primary,
     },
     listContent: {
-        paddingHorizontal: 14,
         paddingTop: 12,
         paddingBottom: 110,
         gap: 10,
-        flexGrow: 1,
+        alignItems: "center",
+
     },
     footer: {
         height: 56,

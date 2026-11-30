@@ -9,7 +9,7 @@ import {
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../context/ThemeProvider';
-import { useNewStyles, langIsRTL } from '../../styles/NewStyles';
+import { useNewStyles, langIsRTL, deviceWidth } from '../../styles/NewStyles';
 import { resolveDlUrl } from '../../services/URL';
 
 const PodCategoryItem = ({ category, onPress }) => {
@@ -24,11 +24,11 @@ const PodCategoryItem = ({ category, onPress }) => {
     return (
         <Pressable
             onPress={() => onPress?.(category)}
-            style={[style.container, NewStyles.border10, NewStyles.row]}
+            style={[style.container, NewStyles.border10,]}
             accessibilityRole="button"
             accessibilityLabel={category?.title}
         >
-            <View style={[style.imageContainer, NewStyles.border8]}>
+            <View style={[style.imageContainer, NewStyles.border8, { width: deviceWidth * 0.45 }]}>
                 {imageUrl ? (
                     <Image source={{ uri: imageUrl }} style={style.image} resizeMode="cover" />
                 ) : (
@@ -38,8 +38,8 @@ const PodCategoryItem = ({ category, onPress }) => {
                 )}
             </View>
 
-            <View style={style.content}>
-                <Text style={NewStyles.title10} numberOfLines={2}>
+            <View style={[style.content, { width: deviceWidth * 0.45, alignItems: "center", }]}>
+                <Text style={[NewStyles.text10, { textAlign: "center", fontSize: 12, }]} numberOfLines={2}>
                     {category?.title}
                 </Text>
                 {podcastCount !== null && podcastCount !== undefined ? (
@@ -49,11 +49,7 @@ const PodCategoryItem = ({ category, onPress }) => {
                 ) : null}
             </View>
 
-            <Ionicons
-                name={langIsRTL(lang) ? 'chevron-back' : 'chevron-forward'}
-                size={19}
-                color={colors.textMuted}
-            />
+
         </Pressable>
     );
 };
@@ -62,31 +58,22 @@ export default memo(PodCategoryItem);
 
 const makeLocalStyles = colors => StyleSheet.create({
     container: {
-        width: '100%',
-        minHeight: 84,
-        padding: 10,
         gap: 12,
-        backgroundColor: colors.surface,
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: colors.border,
     },
     imageContainer: {
-        width: 62,
-        height: 62,
-        overflow: 'hidden',
+        aspectRatio: 1,
         backgroundColor: colors.inputBackground,
     },
     image: {
         width: '100%',
         height: '100%',
+        borderRadius: 5
     },
     placeholder: {
         width: '100%',
         height: '100%',
     },
     content: {
-        flex: 1,
-        minWidth: 0,
         gap: 3,
     },
     count: {
