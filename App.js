@@ -285,6 +285,7 @@ export default function App() {
             </I18nextProvider>
           </PersistQueryClientProvider>
           </ThemedSafeArea>
+          </GlobalAudioProvider>
         </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
