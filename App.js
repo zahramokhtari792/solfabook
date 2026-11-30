@@ -12,6 +12,8 @@ import { Provider } from 'react-redux';
 import store from './store';
 import Landing from './screens/Landing';
 import MainLayout from './screens/MainLayout';
+import PodCategory from './screens/radio/PodCategory';
+import Podcasts from './screens/radio/Podcasts';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import SubCategories from './screens/category/SubCategories';
 import Categories from './screens/category/Categories';
@@ -202,6 +204,8 @@ export default function App() {
                           <Stack.Navigator>
                             <Stack.Screen name='Landing' component={Landing} options={{ headerShown: false, gestureEnabled: false }} />
                             <Stack.Screen name='MainLayout' component={MainLayout} options={{ headerShown: false, gestureEnabled: false, headerShadowVisible: false }} />
+                            <Stack.Screen name='PodCategory' component={PodCategory} options={{ header: () => { return (<BackHeader />) } }} />
+                            <Stack.Screen name='Podcasts' component={Podcasts} options={{ header: () => { return (<BackHeader />) } }} />
                             <Stack.Screen name='Categories' component={Categories} options={{ header: () => { return (<BackHeader />) } }} />
                             <Stack.Screen name='Language' component={Language} options={{ header: () => { return (<BackHeader />) } }} />
                             <Stack.Screen name='TermsAndConditions' component={TermsAndConditions} options={{ header: () => { return (<BackHeader />) } }} />
