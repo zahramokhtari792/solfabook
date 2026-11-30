@@ -255,7 +255,7 @@ const PodCategory = ({ navigation }) => {
                 renderItem={renderItem}
                 numColumns={2}
                 keyExtractor={item => String(item?.id)}
-                // ListHeaderComponent={renderHeader}
+                ListHeaderComponent={renderHeader}
                 ListFooterComponent={renderFooter}
                 ListEmptyComponent={(
                     <View style={style.emptyState}>
@@ -277,7 +277,7 @@ const PodCategory = ({ navigation }) => {
                     </View>
                 )}
                 contentContainerStyle={style.listContent}
-                columnWrapperStyle={{ gap: 10 }}
+                columnWrapperStyle={[NewStyles.rowWrapper, style.columnWrapper]}
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
                 refreshControl={
@@ -332,10 +332,10 @@ const makeLocalStyles = colors => StyleSheet.create({
         paddingTop: 12,
         paddingBottom: 110,
         gap: 10,
-        alignItems: "center",
+        alignItems: 'stretch',
 
     },
-    footer: {
+    columnWrapper: {\n        gap: 10,\n        alignItems: 'flex-start',\n    },\n    footer: {
         height: 56,
         alignItems: 'center',
         justifyContent: 'center',
