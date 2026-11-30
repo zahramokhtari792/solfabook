@@ -335,7 +335,11 @@ const makeLocalStyles = colors => StyleSheet.create({
         alignItems: 'stretch',
 
     },
-    columnWrapper: {\n        gap: 10,\n        alignItems: 'flex-start',\n    },\n    footer: {
+    columnWrapper: {
+        gap: 10,
+        alignItems: 'flex-start',
+    },
+    footer: {
         height: 56,
         alignItems: 'center',
         justifyContent: 'center',
