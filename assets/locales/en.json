@@ -420,5 +420,7 @@
     "The advertisement cannot be started right now. Please try again.": "The advertisement cannot be started right now. Please try again.",
     "Could not record playback progress. Please try again.": "Could not record playback progress. Please try again.",
     "The server could not confirm the complete view. Please try again.": "The server could not confirm the complete view. Please try again.",
-    "The video could not be played.": "The video could not be played."
+    "The video could not be played.": "The video could not be played.",
+    "Podcasts": "Podcasts",
+    "See more": "See more"
 }
