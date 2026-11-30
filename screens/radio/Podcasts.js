@@ -26,7 +26,6 @@ const Podcasts = ({ navigation, route }) => {
     const nextRef = useRef(null);
     const moreRef = useRef(false);
     const [items, setItems] = useState([]);
-    const [next, setNext] = useState(null);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [loadingMore, setLoadingMore] = useState(false);
@@ -58,7 +57,6 @@ const Podcasts = ({ navigation, route }) => {
                 return Array.from(map.values());
             });
             nextRef.current = result.nextUrl;
-            setNext(result.nextUrl);
         } catch (e) {
             if (e?.code !== 'ERR_CANCELED' && e?.name !== 'CanceledError' && mounted.current) {
                 setError(e?.response?.data?.message || e?.message || t('Unable to load podcasts'));
@@ -75,7 +73,7 @@ const Podcasts = ({ navigation, route }) => {
         return () => { mounted.current = false; controller.current?.abort(); };
     }, [load]);
 
-    const refresh = useCallback(() => { nextRef.current = null; setNext(null); load({ refresh: true }); }, [load]);
+    const refresh = useCallback(() => { nextRef.current = null; load({ refresh: true }); }, [load]);
     const loadMore = useCallback(() => { if (nextRef.current) load({ append: true }); }, [load]);
     const openPodcast = useCallback(podcast => navigation.navigate('PodcastDetails', { podcastId: podcast?.id, podcast }), [navigation]);
     const share = useCallback(async () => {
