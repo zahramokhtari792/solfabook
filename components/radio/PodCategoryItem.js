@@ -9,7 +9,7 @@ import {
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../context/ThemeProvider';
-import { useNewStyles, langIsRTL, deviceWidth } from '../../styles/NewStyles';
+import { useNewStyles, deviceWidth } from '../../styles/NewStyles';
 import { resolveDlUrl } from '../../services/URL';
 
 const PodCategoryItem = ({ category, onPress }) => {
