@@ -13,7 +13,7 @@ import { useNewStyles, langIsRTL, deviceWidth } from '../../styles/NewStyles';
 import { resolveDlUrl } from '../../services/URL';
 
 const PodCategoryItem = ({ category, onPress }) => {
-    const { i18n } = useTranslation();
+    const { i18n, t } = useTranslation();
     const lang = i18n.resolvedLanguage ?? i18n.language ?? 'fa';
     const NewStyles = useNewStyles(lang);
     const { colors } = useAppTheme();
@@ -44,7 +44,7 @@ const PodCategoryItem = ({ category, onPress }) => {
                 </Text>
                 {podcastCount !== null && podcastCount !== undefined ? (
                     <Text style={[NewStyles.text3, style.count]}>
-                        {Number(podcastCount).toLocaleString(lang)} پادکست
+                        {Number(podcastCount).toLocaleString(lang)} {t('Podcasts count')}
                     </Text>
                 ) : null}
             </View>
