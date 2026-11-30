@@ -63,7 +63,7 @@ const PodCategory = ({ navigation }) => {
             console.log("requestError", requestError);
 
             if (requestError?.code !== 'ERR_CANCELED' && requestError?.name !== 'CanceledError' && mountedRef.current) {
-                setError(requestError?.response?.data?.message || requestError?.message || 'دریافت دسته‌بندی‌ها با خطا مواجه شد.');
+                setError(t('Unable to load categories'));
             }
         } finally {
             if (mountedRef.current) {
@@ -71,7 +71,7 @@ const PodCategory = ({ navigation }) => {
                 setRefreshing(false);
             }
         }
-    }, []);
+    }, [t]);
 
     const fetchSearchResults = useCallback(async ({ query, nextUrl = null, append = false, refresh = false }) => {
         const normalizedQuery = String(query ?? '').trim();
@@ -108,7 +108,7 @@ const PodCategory = ({ navigation }) => {
             setSearchNextUrl(result.nextUrl);
         } catch (requestError) {
             if (requestError?.code !== 'ERR_CANCELED' && requestError?.name !== 'CanceledError' && mountedRef.current) {
-                setError(requestError?.response?.data?.message || requestError?.message || 'جست‌وجوی پادکست‌ها با خطا مواجه شد.');
+                setError(t('Podcast search failed'));
             }
         } finally {
             if (mountedRef.current) {
@@ -118,7 +118,7 @@ const PodCategory = ({ navigation }) => {
             }
             loadingMoreRef.current = false;
         }
-    }, []);
+    }, [t]);
 
     useEffect(() => {
         mountedRef.current = true;
