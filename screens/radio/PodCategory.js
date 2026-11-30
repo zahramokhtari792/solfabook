@@ -304,7 +304,7 @@ const makeLocalStyles = colors => StyleSheet.create({
     searchBox: {
         minHeight: 52,
         padding: 6,
-        paddingLeft: 12,
+        paddingHorizontal: 12,
         marginBottom: 8,
         gap: 8,
         backgroundColor: colors.surface,
