@@ -184,6 +184,7 @@ const PodCategory = ({ navigation }) => {
             categoryId: category?.id,
             categoryTitle: category?.title,
             image_url: category?.image_url,
+            podcasts_count: category?.podcasts_count,
         });
     }, [navigation]);
 
