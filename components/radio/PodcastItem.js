@@ -48,7 +48,7 @@ const PodcastItem = ({ podcast, onPress }) => {
                     ) : null}
                     <View style={[NewStyles.row, styles.metaItem]}>
                         <Ionicons name="time-outline" size={13} color={colors.textMuted} />
-                        <Text style={[NewStyles.text3, styles.metaText]}>{formatDuration(podcast?.duration)}</Text>
+                        <Text style={[NewStyles.text3, styles.metaText]}>{formatDuration(podcast?.duration, lang)}</Text>
                     </View>
                     <View style={[NewStyles.row, styles.metaItem]}>
                         <Ionicons name="headset-outline" size={13} color={colors.textMuted} />
@@ -71,7 +71,7 @@ const PodcastItem = ({ podcast, onPress }) => {
 
 export default memo(PodcastItem);
 
-const formatDuration = seconds => {
+const formatDuration = (seconds, lang = 'fa') => {
     const value = Number(seconds ?? 0);
     if (!Number.isFinite(value) || value <= 0) return '۰۰:۰۰';
     const hours = Math.floor(value / 3600);
@@ -80,7 +80,9 @@ const formatDuration = seconds => {
     const formatted = hours
         ? String(hours).padStart(2, '0') + ':' + String(minutes).padStart(2, '0') + ':' + String(secondsLeft).padStart(2, '0')
         : String(minutes).padStart(2, '0') + ':' + String(secondsLeft).padStart(2, '0');
-    return formatted.replace(/\d/g, digit => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]);
+    const language = String(lang).toLowerCase().split('-')[0];
+    const digits = language === 'fa' ? '۰۱۲۳۴۵۶۷۸۹' : language === 'ar' ? '٠١٢٣٤٥٦٧٨٩' : null;
+    return digits ? formatted.replace(/\d/g, digit => digits[Number(digit)]) : formatted;
 };
 
 const formatCount = (value, lang) => {
