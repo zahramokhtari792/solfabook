@@ -485,5 +485,7 @@
     "The advertisement cannot be started right now. Please try again.": "فعلاً امکان شروع تبلیغ وجود ندارد. لطفاً دوباره تلاش کنید.",
     "Could not record playback progress. Please try again.": "ثبت پیشرفت پخش با خطا مواجه شد؛ لطفاً دوباره امتحان کنید.",
     "The server could not confirm the complete view. Please try again.": "تماشای کامل توسط سرور تأیید نشد. لطفاً دوباره تلاش کنید.",
-    "The video could not be played.": "ویدئو قابل پخش نیست."
+    "The video could not be played.": "ویدئو قابل پخش نیست.",
+    "Podcasts": "پادکست‌ها",
+    "See more": "مشاهده بیشتر"
 }
