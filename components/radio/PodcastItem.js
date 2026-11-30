@@ -3,11 +3,11 @@ import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../context/ThemeProvider';
-import { useNewStyles, langIsRTL } from '../../styles/NewStyles';
+import { useNewStyles } from '../../styles/NewStyles';
 import { resolveDlUrl } from '../../services/URL';
 
 const PodcastItem = ({ podcast, onPress }) => {
-    const { i18n, t } = useTranslation();
+    const { i18n } = useTranslation();
     const lang = i18n.resolvedLanguage ?? i18n.language ?? 'fa';
     const NewStyles = useNewStyles(lang);
     const { colors } = useAppTheme();
