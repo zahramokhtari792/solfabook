@@ -98,6 +98,13 @@
         }
       ],
       [
+        "react-native-video",
+        {
+          "enableNotificationControls": true,
+          "enableBackgroundAudio": true
+        }
+      ],
+      [
         "expo-video",
         {
           "supportsBackgroundPlayback": false,
