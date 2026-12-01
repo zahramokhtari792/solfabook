@@ -456,5 +456,6 @@
     "radioPodcastCount_two": "{{formattedCount}} بودكاست",
     "radioPodcastCount_few": "{{formattedCount}} بودكاست",
     "radioPodcastCount_many": "{{formattedCount}} بودكاست",
-    "radioPodcastCount_other": "{{formattedCount}} بودكاست"
+    "radioPodcastCount_other": "{{formattedCount}} بودكاست",
+    "USDT total": "إجمالي USDT"
 }
