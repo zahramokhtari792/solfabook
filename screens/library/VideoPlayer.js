@@ -26,6 +26,7 @@ import { useQuery } from '@tanstack/react-query'
 import LibraryFileLoadError from '../../components/LibraryFileLoadError'
 import * as FileSystem from 'expo-file-system/legacy'
 import { useSubscriptionContentView } from '../../services/useSubscriptionContentView';
+import { useGlobalAudio } from '../../providers/GlobalAudioProvider';
 
 const VideoPlayer = ({ route, navigation }) => {
 
@@ -34,6 +35,7 @@ const VideoPlayer = ({ route, navigation }) => {
 
   const user = useSelector(s => s.user?.data)
   const token = useSelector(s => s.auth?.token)
+  const { pausePlayback } = useGlobalAudio();
   useSubscriptionContentView(file?.id, token);
 
   const lang = i18n.resolvedLanguage ?? i18n.language ?? 'en'
@@ -213,6 +215,10 @@ const VideoPlayer = ({ route, navigation }) => {
     }
 
   }, [localUri, remoteUri, sourceType])
+
+  useEffect(() => {
+    if (videoSource?.uri) pausePlayback();
+  }, [videoSource?.uri, pausePlayback]);
 
   /* ---------------- Download ---------------- */
 
