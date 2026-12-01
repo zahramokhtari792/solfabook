@@ -75,7 +75,11 @@ const Podcasts = ({ navigation, route }) => {
 
     const refresh = useCallback(() => { nextRef.current = null; load({ refresh: true }); }, [load]);
     const loadMore = useCallback(() => { if (nextRef.current) load({ append: true }); }, [load]);
-    const openPodcast = useCallback(podcast => navigation.navigate('PodcastDetails', { podcastId: podcast?.id, podcast }), [navigation]);
+    const openPodcast = useCallback(podcast => navigation.navigate('PodcastDetails', {
+        podcastId: podcast?.id,
+        podcast,
+        autoPlayRequestId: Date.now(),
+    }), [navigation]);
     const share = useCallback(async () => {
         try { await Share.share({ message: title }); } catch (e) { /* Native share sheet may be unavailable. */ }
     }, [title]);
