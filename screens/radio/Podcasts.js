@@ -94,10 +94,6 @@ const Podcasts = ({ navigation, route }) => {
                         <Ionicons name="headset-outline" size={16} color={colors.textSecondary} />
                         <Text style={NewStyles.text3}>{(categoryCount || items.length).toLocaleString(lang)} {t('Episodes')}</Text>
                     </View>
-                    <TouchableOpacity onPress={share} activeOpacity={0.8} style={[styles.share, NewStyles.row]}>
-                        <Ionicons name="share-social-outline" size={17} color={colors.primary} />
-                        <Text style={[NewStyles.text10, { color: colors.primary }]}>{t('Share')}</Text>
-                    </TouchableOpacity>
                 </View>
             </View>
             <View style={[NewStyles.rowWrapper, styles.episodeHeading]}>
