@@ -519,5 +519,18 @@
     "Create a new account": "ایجاد حساب جدید",
     "Password must be at least 8 characters.": "رمز عبور باید حداقل ۸ نویسه باشد.",
     "Unable to authenticate. Please try again.": "ورود یا ثبت‌نام انجام نشد. دوباره تلاش کنید.",
-    "Failed to send verification email.": "ارسال ایمیل تأیید انجام نشد."
+    "Failed to send verification email.": "ارسال ایمیل تأیید انجام نشد.",
+    "Verified email address": "آدرس ایمیل تأیید شده است",
+    "Email address not verified": "آدرس ایمیل هنوز تأیید نشده است",
+    "Email is optional for phone accounts.": "ثبت ایمیل برای حساب‌های دارای شماره موبایل اختیاری است.",
+    "Verify new email address: {{email}}": "ایمیل جدید را تأیید کنید: {{email}}",
+    "Six-digit verification code": "کد تأیید شش‌رقمی",
+    "Change Email": "تغییر ایمیل",
+    "Remove Email": "حذف ایمیل",
+    "Email address removed.": "آدرس ایمیل حذف شد.",
+    "A verification code has been sent to the new email address.": "کد تأیید به آدرس ایمیل جدید ارسال شد.",
+    "This email address is already verified.": "این آدرس ایمیل از قبل تأیید شده است.",
+    "Your email address has been verified.": "آدرس ایمیل شما تأیید شد.",
+    "The verification code is invalid or has expired.": "کد تأیید نامعتبر است یا اعتبار آن به پایان رسیده است.",
+    "You are signed in with your email address.": "شما با آدرس ایمیل وارد شده‌اید."
 }
