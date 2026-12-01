@@ -424,5 +424,10 @@
     "The video could not be played.": "ڤیدیۆکە پەخش ناکرێت.",
     "Podcasts": "پۆدکاستەکان",
     "See more": "زیاتر ببینە",
-    "Favorite podcasts": "پۆدکاستە دڵخوازەکان"
+    "Favorite podcasts": "پۆدکاستە دڵخوازەکان",
+    "radioEpisodeCount_one": "{{formattedCount}} ئەڵقە",
+    "radioEpisodeCount_other": "{{formattedCount}} ئەڵقە",
+    "radioPodcastCount_one": "{{formattedCount}} پۆدکاست",
+    "radioPodcastCount_other": "{{formattedCount}} پۆدکاست",
+    "Episodes": "ئەڵقەکان"
 }
