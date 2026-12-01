@@ -27,6 +27,7 @@ import { useTranslation } from 'react-i18next';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useQuery } from '@tanstack/react-query'
 import LibraryFileLoadError from '../../components/LibraryFileLoadError';
+import { useSubscriptionContentView } from '../../services/useSubscriptionContentView';
 
 const PDFReader = ({ route }) => {
 
@@ -42,6 +43,7 @@ const PDFReader = ({ route }) => {
   const id = route?.params?.id;
   const userToken = useSelector(state => state.auth?.token);
   const user = useSelector(state => state.user?.data);
+  useSubscriptionContentView(id, userToken);
 
   const [lastPage, setLastPage] = useState(1);
   const [musicIndex, setMusicIndex] = useState(0);
