@@ -557,9 +557,11 @@ export const GlobalAudioProvider = ({ children }) => {
                         audioOnly
                         paused={!playbackStatus.playing}
                         rate={playbackStatus.rate}
+                        // Keep lock-screen / notification controls available for both audio types.
+                        // Only podcasts are allowed to continue playing after the app backgrounds.
                         playInBackground={currentMedia?.type === 'podcast'}
                         playWhenInactive={currentMedia?.type === 'podcast'}
-                        showNotificationControls={currentMedia?.type === 'podcast'}
+                        showNotificationControls={!!(currentMedia && source?.uri)}
                         ignoreSilentSwitch="ignore"
                         progressUpdateInterval={250}
                         onLoad={handleLoad}
