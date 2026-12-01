@@ -75,7 +75,11 @@ const Podcasts = ({ navigation, route }) => {
 
     const refresh = useCallback(() => { nextRef.current = null; load({ refresh: true }); }, [load]);
     const loadMore = useCallback(() => { if (nextRef.current) load({ append: true }); }, [load]);
-    const openPodcast = useCallback(podcast => navigation.navigate('PodcastDetails', { podcastId: podcast?.id, podcast }), [navigation]);
+    const openPodcast = useCallback(podcast => navigation.navigate('PodcastDetails', {
+        podcastId: podcast?.id,
+        podcast,
+        autoPlayRequestId: Date.now(),
+    }), [navigation]);
     const share = useCallback(async () => {
         try { await Share.share({ message: title }); } catch (e) { /* Native share sheet may be unavailable. */ }
     }, [title]);
@@ -92,7 +96,7 @@ const Podcasts = ({ navigation, route }) => {
                     <Text style={[NewStyles.title10, styles.title]} numberOfLines={3}>{title}</Text>
                     <View style={[NewStyles.row, styles.meta]}>
                         <Ionicons name="headset-outline" size={16} color={colors.textSecondary} />
-                        <Text style={NewStyles.text3}>{(categoryCount || items.length).toLocaleString(lang)} {t('Episodes')}</Text>
+                        <Text style={NewStyles.text3}>{t('radioEpisodeCount', { count: categoryCount || items.length, formattedCount: (categoryCount || items.length).toLocaleString(lang) })}</Text>
                     </View>
                 </View>
             </View>

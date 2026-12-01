@@ -44,7 +44,7 @@ const PodCategoryItem = ({ category, onPress }) => {
                 </Text>
                 {podcastCount !== null && podcastCount !== undefined ? (
                     <Text style={[NewStyles.text3, style.count]}>
-                        {Number(podcastCount).toLocaleString(lang)} {t('Podcasts count')}
+                        {t('radioPodcastCount', { count: Number(podcastCount), formattedCount: Number(podcastCount).toLocaleString(lang) })}
                     </Text>
                 ) : null}
             </View>

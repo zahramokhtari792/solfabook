@@ -6,6 +6,7 @@ import { useAppTheme } from '../../context/ThemeProvider';
 import { useNewStyles } from '../../styles/NewStyles';
 import { formatJalaliDate } from '../../helpers/Common';
 import { resolveDlUrl } from '../../services/URL';
+import { usePodcastPlayCount } from '../../providers/GlobalAudioProvider';
 
 const PodcastItem = ({ podcast, onPress }) => {
     const { i18n, t } = useTranslation();
@@ -13,6 +14,7 @@ const PodcastItem = ({ podcast, onPress }) => {
     const NewStyles = useNewStyles(lang);
     const { colors } = useAppTheme();
     const styles = useMemo(() => makeStyles(colors), [colors]);
+    const playCount = usePodcastPlayCount(podcast?.id, podcast?.play_count);
     const image = resolveDlUrl(podcast?.image_url);
     const publishedDate = formatJalaliDate(podcast?.published_at, lang);
 
@@ -52,7 +54,7 @@ const PodcastItem = ({ podcast, onPress }) => {
                     </View>
                     <View style={[NewStyles.row, styles.metaItem]}>
                         <Ionicons name="headset-outline" size={13} color={colors.textMuted} />
-                        <Text style={[NewStyles.text3, styles.metaText]}>{formatCount(podcast?.play_count, lang)}</Text>
+                        <Text style={[NewStyles.text3, styles.metaText]}>{formatCount(playCount, lang)}</Text>
                     </View>
                 </View>
                 {!!podcast?.short_description ? (
