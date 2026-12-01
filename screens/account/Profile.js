@@ -1,6 +1,6 @@
 import { useAppTheme } from '../../context/ThemeProvider';
 import { Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import * as ImagePicker from 'expo-image-picker';
 import { useDispatch, useSelector } from 'react-redux';
@@ -38,10 +38,117 @@ export default function Profile() {
     const [name, setName] = useState(user?.fname || '');
     const [lname, setLname] = useState(user?.lname || '');
     const [email, setEmail] = useState(user?.email || '');
+    const [emailCode, setEmailCode] = useState('');
+    const [pendingEmail, setPendingEmail] = useState(user?.pending_email || '');
+    const [emailChangeLoading, setEmailChangeLoading] = useState(false);
+    const isEmailLogin = !user?.phone && Boolean(user?.email_verified_at);
+    const isPhoneVerified = Boolean(user?.phone && user?.phone_verified_at);
+
+    useEffect(() => {
+        setName(user?.fname || '');
+        setLname(user?.lname || '');
+        setEmail(user?.email || '');
+        setPendingEmail(user?.pending_email || '');
+        setBirthDate(user?.birth_jalali || '');
+    }, [user?.id, user?.fname, user?.lname, user?.email, user?.pending_email, user?.birth_jalali]);
     const [birthDate, setBirthDate] = useState(user?.birth_jalali || '');
     const [datePickerModal, setDatePickerModal] = useState(false);
     const [gender, setGender] = useState(user?.gender || '');
     const [showCalender, setShowCalender] = useState(false)
+
+    const requestEmailChange = async () => {
+        const normalizedEmail = email.trim().toLowerCase();
+        if (normalizedEmail && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)) {
+            showToastOrAlert(t('The email address you entered is not valid.'));
+            return;
+        }
+
+        setEmailChangeLoading(true);
+        try {
+            const response = await axios.post(
+                `${uri}/profile/email/request-change`,
+                { email: normalizedEmail },
+                { headers: { Accept: 'application/json', Authorization: `Bearer ${userToken}` } }
+            );
+
+            if (response.data?.email_removed) {
+                setPendingEmail('');
+                setEmail('');
+                showToastOrAlert(t('Email address removed.'));
+                dispatch(fetchUser(userToken));
+            } else if (response.data?.requires_verification) {
+                setPendingEmail(response.data.pending_email);
+                setEmailCode('');
+                showToastOrAlert(t('A verification code has been sent to the new email address.'));
+                dispatch(fetchUser(userToken));
+            } else {
+                showToastOrAlert(t('This email address is already verified.'));
+            }
+        } catch (error) {
+            showToastOrAlert(error.response?.data?.message || t('An unexpected error occurred!'));
+        } finally {
+            setEmailChangeLoading(false);
+        }
+    };
+
+    const verifyEmailChange = async () => {
+        if (!/^\\d{6}$/.test(emailCode)) {
+            showToastOrAlert(t('Please enter the code correctly.'));
+            return;
+        }
+
+        setEmailChangeLoading(true);
+        try {
+            await axios.post(
+                `${uri}/profile/email/verify-change`,
+                { code: emailCode },
+                { headers: { Accept: 'application/json', Authorization: `Bearer ${userToken}` } }
+            );
+            setEmailCode('');
+            setPendingEmail('');
+            showToastOrAlert(t('Your email address has been verified.'));
+            dispatch(fetchUser(userToken));
+        } catch (error) {
+            showToastOrAlert(error.response?.data?.message || t('The verification code is invalid or has expired.'));
+        } finally {
+            setEmailChangeLoading(false);
+        }
+    };
+
+    const cancelEmailChange = async () => {
+        setEmailChangeLoading(true);
+        try {
+            await axios.post(
+                `${uri}/profile/email/cancel-change`,
+                {},
+                { headers: { Accept: 'application/json', Authorization: `Bearer ${userToken}` } }
+            );
+            setPendingEmail('');
+            setEmailCode('');
+            dispatch(fetchUser(userToken));
+            showToastOrAlert(t('Pending email change cancelled.'));
+        } catch (error) {
+            showToastOrAlert(error.response?.data?.message || t('An unexpected error occurred!'));
+        } finally {
+            setEmailChangeLoading(false);
+        }
+    };
+
+    const resendEmailChangeCode = async () => {
+        setEmailChangeLoading(true);
+        try {
+            await axios.post(
+                `${uri}/profile/email/resend-change-code`,
+                {},
+                { headers: { Accept: 'application/json', Authorization: `Bearer ${userToken}` } }
+            );
+            showToastOrAlert(t('A verification code has been sent to the new email address.'));
+        } catch (error) {
+            showToastOrAlert(error.response?.data?.message || t('An unexpected error occurred!'));
+        } finally {
+            setEmailChangeLoading(false);
+        }
+    };
 
     const upload = async () => {
         let result = await ImagePicker.launchImageLibraryAsync({
@@ -123,7 +230,7 @@ export default function Profile() {
     const changeInformation = async () => {
         setLoading(true);
         try {
-            const response = await axios.post(`${uri}/changeInformation`, { fname: name, lname: lname, email: email, birthDate: birthDate }, { headers: { 'Accept': 'application/json', 'Authorization': `Bearer ${userToken}` } })
+            const response = await axios.post(`${uri}/changeInformation`, { fname: name, lname: lname, birthDate: birthDate }, { headers: { 'Accept': 'application/json', 'Authorization': `Bearer ${userToken}` } })
             if (response.status === 200) {
                 const message = t('Your changes have been applied.')
                 showToastOrAlert(message);
@@ -160,13 +267,65 @@ export default function Profile() {
                     </Pressable>
                 </ImageBackground>
                 <View style={styles.wrapper}>
-                    <Text style={NewStyles.text}>{t('You have entered with mobile number {{phone}}.', { phone: user?.phone })}</Text>
+                    {user?.phone ? (
+                        <View style={{ gap: 4 }}>
+                            <Text style={NewStyles.text}>{t('You have entered with mobile number {{phone}}.', { phone: user.phone })}</Text>
+                            {isPhoneVerified && <Text style={NewStyles.text10}>{t('Verified sign-in phone number cannot be changed.')}</Text>}
+                        </View>
+                    ) : (
+                        <Text style={NewStyles.text}>{t('You are signed in with your email address.')}</Text>
+                    )}
                     <Text style={NewStyles.text}>{t('Name')} <Text style={NewStyles.text6}>*</Text></Text>
                     <TextInput style={[NewStyles.textInput, NewStyles.text, NewStyles.border10, NewStyles.shadow, Platform.OS === 'web' && NewStyles.noZoomInput]} keyboardType='default' placeholderTextColor={themeColor3.bgColor(0.5)} placeholder={`${t('Name')}`} value={name} onChangeText={(text) => setName(text)} />
                     <Text style={NewStyles.text}>{t('Last Name')} <Text style={NewStyles.text6}>*</Text></Text>
                     <TextInput style={[NewStyles.textInput, NewStyles.text, NewStyles.border10, NewStyles.shadow, Platform.OS === 'web' && NewStyles.noZoomInput]} keyboardType='default' placeholderTextColor={themeColor3.bgColor(0.5)} placeholder={`${t('Last Name')}`} value={lname} onChangeText={(text) => setLname(text)} />
                     <Text style={NewStyles.text}>{t('Email')}</Text>
-                    <TextInput style={[NewStyles.textInput, NewStyles.text, NewStyles.border10, NewStyles.shadow, Platform.OS === 'web' && NewStyles.noZoomInput]} keyboardType='default' placeholderTextColor={themeColor3.bgColor(0.5)} placeholder={`${t('Email Address')}`} value={email} onChangeText={(text) => setEmail(text)} />
+                    <TextInput
+                        style={[NewStyles.textInput, NewStyles.text, NewStyles.border10, NewStyles.shadow, Platform.OS === 'web' && NewStyles.noZoomInput]}
+                        keyboardType="email-address"
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        placeholderTextColor={themeColor3.bgColor(0.5)}
+                        placeholder={t('Email Address')}
+                        value={email}
+                        onChangeText={setEmail}
+                        editable={!isEmailLogin && !pendingEmail}
+                    />
+                    {isEmailLogin ? (
+                        <Text style={NewStyles.text10}>{t('Verified sign-in email address cannot be changed.')}</Text>
+                    ) : user?.email_verified_at ? (
+                        <Text style={NewStyles.text10}>{t('Verified email address')}</Text>
+                    ) : user?.email ? (
+                        <Text style={NewStyles.text10}>{t('Email address not verified')}</Text>
+                    ) : (
+                        <Text style={NewStyles.text10}>{t('Email is optional for phone accounts.')}</Text>
+                    )}
+                    {!isEmailLogin && (pendingEmail ? (
+                        <View style={{ gap: 8 }}>
+                            <Text style={NewStyles.text10}>{t('Verify new email address: {{email}}', { email: pendingEmail })}</Text>
+                            <TextInput
+                                style={[NewStyles.textInput, NewStyles.text, NewStyles.border10, NewStyles.shadow, Platform.OS === 'web' && NewStyles.noZoomInput]}
+                                keyboardType="number-pad"
+                                maxLength={6}
+                                placeholder={t('Six-digit verification code')}
+                                value={emailCode}
+                                onChangeText={value => setEmailCode(value.replace(/\\D/g, '').slice(0, 6))}
+                            />
+                            <Button title={t('Verify email')} loading={emailChangeLoading} onPress={verifyEmailChange} />
+                            <Pressable onPress={resendEmailChangeCode} disabled={emailChangeLoading}>
+                                <Text style={[NewStyles.text10, { textAlign: 'center' }]}>{t('Resend Code')}</Text>
+                            </Pressable>
+                            <Pressable onPress={cancelEmailChange} disabled={emailChangeLoading}>
+                                <Text style={[NewStyles.text10, { textAlign: 'center' }]}>{t('Cancel email change')}</Text>
+                            </Pressable>
+                        </View>
+                    ) : (
+                        <Button
+                            title={email.trim() ? t('Change Email') : t('Remove Email')}
+                            loading={emailChangeLoading}
+                            onPress={requestEmailChange}
+                        />
+                    ))}
                     {user?.apple_check != 1 && <Text style={NewStyles.text}>{t('Date Of Birth')}</Text>}
                     {user?.apple_check != 1 && <Pressable style={[NewStyles.textInput, NewStyles.border10, NewStyles.center, { alignItems: 'flex-end' }, NewStyles.shadow]} onPress={() => {
                         setDatePickerModal(true)
