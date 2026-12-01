@@ -447,5 +447,13 @@
     "radioEpisodeCount_one": "{{formattedCount}} episode",
     "radioEpisodeCount_other": "{{formattedCount}} episodes",
     "radioPodcastCount_one": "{{formattedCount}} podcast",
-    "radioPodcastCount_other": "{{formattedCount}} podcasts"
+    "radioPodcastCount_other": "{{formattedCount}} podcasts",
+    "Enter your phone number to register or sign in with a one-time code.": "Enter your phone number to register or sign in with a one-time code.",
+    "Enter your email address to register or sign in with a one-time code.": "Enter your email address to register or sign in with a one-time code.",
+    "Please enter a valid email address.": "Please enter a valid email address.",
+    "A verification code has been sent to {{destination}}.": "A verification code has been sent to {{destination}}.",
+    "Back": "Back",
+    "phone": "phone",
+    "email": "email",
+    "Failed to send verification code.": "Failed to send verification code."
 }
