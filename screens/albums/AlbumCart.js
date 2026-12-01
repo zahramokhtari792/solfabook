@@ -14,6 +14,8 @@ import Loader from '../../components/Loader';
 import Button from '../../components/Button';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { fetchUser } from '../../slices/userSlice';
+import PaymentModal from '../../components/PaymentModal';
+import { useCryptoCheckout } from '../../hooks/useCryptoCheckout';
 import * as Linking from "expo-linking";
 
 const AlbumCart = () => {
@@ -30,6 +32,12 @@ const AlbumCart = () => {
     const userToken = useSelector(state => state.auth?.token)
     const user = useSelector(state => state.user?.data)
     const [fileGalleryId, setFileGalleryId] = useState()
+    const [paymentModal, setPaymentModal] = useState(false)
+    const { payWithCrypto } = useCryptoCheckout(userToken, () => {
+        fetchAlbumCarts();
+        dispatch(fetchUser(userToken));
+        navigation.navigate('MainLayout', { screen: 'MyLibrary', params: { screen: 'MyAlbum' } });
+    });
     const handleRedirect = (event) => {
         const { queryParams } = Linking.parse(event?.url);
         console.log(queryParams);
@@ -163,6 +171,7 @@ const AlbumCart = () => {
                                         <Text style={[NewStyles.text10, { width: '90%', }]}>{item?.publisher?.name}</Text>
                                         <View style={[NewStyles.row, { gap: 5 }]}>
                                             <Text style={[NewStyles.title10]}>{item?.file_gallery?.discounted_price ? formatPrice(item?.file_gallery?.discounted_price) : formatPrice(item?.file_gallery?.price)} {t("currency unit")}</Text>
+                                            {Number(item?.file_gallery?.usdt_price) > 0 && <Text style={[NewStyles.text3, { marginTop: 3 }]}>{Number(item.file_gallery.usdt_price).toFixed(2)} USDT</Text>}
                                             {
                                                 item?.file_gallery?.discounted_price && <Text style={[NewStyles.text3, { textDecorationLine: 'line-through', textDecorationStyle: 'solid' }]}>{formatPrice(item?.file_gallery?.price)} {t("currency unit")}</Text>
                                             }
@@ -181,6 +190,7 @@ const AlbumCart = () => {
             />
             {data?.length > 0 && <View style={{ width: '100%', backgroundColor: themeColor1.bgColor(0.1), paddingHorizontal: '5%', paddingTop: 20 }}>
                 <Text style={NewStyles.title10}>{t("Total price")}: {formatPrice(totalPrice())} {t("currency unit")}</Text>
+                <Text style={NewStyles.title10}>{data.reduce((sum, item) => sum + (Number(item?.file_gallery?.usdt_price) || 0), 0).toFixed(2)} USDT</Text>
                 <View style={[NewStyles.row, { gap: 10, }]}>
                     <View style={{ flex: 1 }}>
                         <Button
@@ -199,7 +209,11 @@ const AlbumCart = () => {
                             }}
                         />
                     </View>}
+                    <View style={{ flex: 1 }}>
+                        <Button title={t('Payment')} onPress={() => setPaymentModal(true)} />
+                    </View>
                 </View>
+                <PaymentModal modal={paymentModal} setModal={setPaymentModal} wallet={walletPayment} payment={gatewayAlbumCartPayment} crypto={() => { setPaymentModal(false); payWithCrypto({ album_cart: true }); }} />
             </View>}
         </SafeAreaView>
     )
