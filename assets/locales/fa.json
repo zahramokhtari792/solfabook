@@ -544,5 +544,6 @@
     "Back": "بازگشت",
     "phone": "شماره موبایل",
     "email": "ایمیل",
-    "Failed to send verification code.": "ارسال کد تأیید ناموفق بود."
+    "Failed to send verification code.": "ارسال کد تأیید ناموفق بود.",
+    "USDT total": "مجموع قیمت تتری"
 }
