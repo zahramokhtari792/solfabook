@@ -10,7 +10,7 @@ import React, {
 import { AppState, StyleSheet, View } from 'react-native';
 import Video from 'react-native-video';
 import { resolveDlUrl } from '../services/URL';
-import { registerPodcastPlay } from '../services/radioApi';
+import { getPodcastDetails, registerPodcastPlay } from '../services/radioApi';
 import store from '../store';
 
 const GlobalAudioContext = createContext(null);
@@ -61,6 +61,12 @@ export const GlobalAudioProvider = ({ children }) => {
     const pendingSeekRef = useRef(null);
     const ownerCallbacksRef = useRef(new Map());
     const playSessionRef = useRef(null);
+    const autoNextRef = useRef(null);
+    const cancelAutoNext = useCallback(() => {
+        autoNextRef.current?.abort();
+        autoNextRef.current = null;
+    }, []);
+    useEffect(() => cancelAutoNext, [cancelAutoNext]);
     const [podcastPlayCounts, setPodcastPlayCounts] = useState({});
 
     const [source, setSource] = useState(null);
@@ -75,9 +81,10 @@ export const GlobalAudioProvider = ({ children }) => {
     }, []);
 
     const updateSource = useCallback(nextSource => {
+        cancelAutoNext();
         sourceRef.current = nextSource;
         setSource(nextSource);
-    }, []);
+    }, [cancelAutoNext]);
 
     const notifyOwnerInactive = useCallback(ownerId => {
         if (!ownerId) return;
@@ -300,6 +307,7 @@ export const GlobalAudioProvider = ({ children }) => {
     const togglePlayback = useCallback(() => {
         const media = currentMediaRef.current;
         if (!media) return;
+        cancelAutoNext();
 
         if (!playbackStatus.playing && playbackStatus.didJustFinish) {
             engineRef.current?.seek(0);
@@ -314,7 +322,7 @@ export const GlobalAudioProvider = ({ children }) => {
             didJustFinish: false,
             error: null,
         }));
-    }, [notifyOwnerInactive, playbackStatus.didJustFinish, playbackStatus.playing]);
+    }, [cancelAutoNext, notifyOwnerInactive, playbackStatus.didJustFinish, playbackStatus.playing]);
 
     const seekTo = useCallback(seconds => {
         const media = currentMediaRef.current;
@@ -517,8 +525,11 @@ export const GlobalAudioProvider = ({ children }) => {
     const handlePodcastPlaybackStateChanged = useCallback((event, eventSource) => {
         if (currentMediaRef.current?.type !== 'podcast' || sourceRef.current !== eventSource) return;
         setPlaybackStatus(current => reconcilePodcastPlayback(current, event));
-        if (event?.isPlaying === true) registerConfirmedPodcastPlay(eventSource);
-    }, [registerConfirmedPodcastPlay]);
+        if (event?.isPlaying === true) {
+            cancelAutoNext();
+            registerConfirmedPodcastPlay(eventSource);
+        }
+    }, [cancelAutoNext, registerConfirmedPodcastPlay]);
 
     const handleBuffer = useCallback(buffer => {
         setPlaybackStatus(current => ({
@@ -528,7 +539,7 @@ export const GlobalAudioProvider = ({ children }) => {
     }, []);
 
     const handleEnd = useCallback(eventSource => {
-        if (sourceRef.current !== eventSource) return;
+        if (sourceRef.current !== eventSource || autoNextRef.current) return;
         const media = currentMediaRef.current;
         if (media?.type === 'podcast') playSessionRef.current = null;
         setPlaybackStatus(current => ({
@@ -538,7 +549,36 @@ export const GlobalAudioProvider = ({ children }) => {
             didJustFinish: true,
         }));
         notifyOwnerInactive(media?.ownerId);
-    }, [notifyOwnerInactive]);
+
+        if (media?.type !== 'podcast') return;
+        const podcast = currentPodcastRef.current;
+        const nextId = podcast?.navigation?.next_podcast_id ?? podcast?.next_podcast_id;
+        if (!nextId || String(nextId) === String(podcast?.id)) return;
+
+        const controller = new AbortController();
+        autoNextRef.current = controller;
+        getPodcastDetails({
+            podcastId: nextId,
+            token: store.getState()?.auth?.token,
+            signal: controller.signal,
+        }).then(next => {
+            if (controller.signal.aborted || autoNextRef.current !== controller
+                || sourceRef.current !== eventSource
+                || currentMediaRef.current?.type !== 'podcast'
+                || String(currentPodcastRef.current?.id) !== String(podcast.id)
+                || String(next?.id) !== String(nextId)) return;
+            playPodcast(next, {
+                startAt: 0,
+                transition: { fromPodcastId: podcast.id, reason: 'auto-next' },
+            });
+        }).catch(error => {
+            if (!controller.signal.aborted) {
+                console.warn('Unable to play next podcast:', error?.response?.status, error?.message);
+            }
+        }).finally(() => {
+            if (autoNextRef.current === controller) autoNextRef.current = null;
+        });
+    }, [notifyOwnerInactive, playPodcast]);
 
     const handleError = useCallback(error => {
         const media = currentMediaRef.current;
