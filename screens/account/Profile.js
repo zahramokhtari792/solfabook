@@ -41,6 +41,8 @@ export default function Profile() {
     const [emailCode, setEmailCode] = useState('');
     const [pendingEmail, setPendingEmail] = useState(user?.pending_email || '');
     const [emailChangeLoading, setEmailChangeLoading] = useState(false);
+    const isEmailLogin = !user?.phone && Boolean(user?.email_verified_at);
+    const isPhoneVerified = Boolean(user?.phone && user?.phone_verified_at);
 
     useEffect(() => {
         setName(user?.fname || '');
@@ -266,7 +268,10 @@ export default function Profile() {
                 </ImageBackground>
                 <View style={styles.wrapper}>
                     {user?.phone ? (
-                        <Text style={NewStyles.text}>{t('You have entered with mobile number {{phone}}.', { phone: user.phone })}</Text>
+                        <View style={{ gap: 4 }}>
+                            <Text style={NewStyles.text}>{t('You have entered with mobile number {{phone}}.', { phone: user.phone })}</Text>
+                            {isPhoneVerified && <Text style={NewStyles.text10}>{t('Verified sign-in phone number cannot be changed.')}</Text>}
+                        </View>
                     ) : (
                         <Text style={NewStyles.text}>{t('You are signed in with your email address.')}</Text>
                     )}
@@ -284,16 +289,18 @@ export default function Profile() {
                         placeholder={t('Email Address')}
                         value={email}
                         onChangeText={setEmail}
-                        editable={!pendingEmail}
+                        editable={!isEmailLogin && !pendingEmail}
                     />
-                    {user?.email_verified_at ? (
+                    {isEmailLogin ? (
+                        <Text style={NewStyles.text10}>{t('Verified sign-in email address cannot be changed.')}</Text>
+                    ) : user?.email_verified_at ? (
                         <Text style={NewStyles.text10}>{t('Verified email address')}</Text>
                     ) : user?.email ? (
                         <Text style={NewStyles.text10}>{t('Email address not verified')}</Text>
                     ) : (
                         <Text style={NewStyles.text10}>{t('Email is optional for phone accounts.')}</Text>
                     )}
-                    {pendingEmail ? (
+                    {!isEmailLogin && (pendingEmail ? (
                         <View style={{ gap: 8 }}>
                             <Text style={NewStyles.text10}>{t('Verify new email address: {{email}}', { email: pendingEmail })}</Text>
                             <TextInput
@@ -318,7 +325,7 @@ export default function Profile() {
                             loading={emailChangeLoading}
                             onPress={requestEmailChange}
                         />
-                    )}
+                    ))}
                     {user?.apple_check != 1 && <Text style={NewStyles.text}>{t('Date Of Birth')}</Text>}
                     {user?.apple_check != 1 && <Pressable style={[NewStyles.textInput, NewStyles.border10, NewStyles.center, { alignItems: 'flex-end' }, NewStyles.shadow]} onPress={() => {
                         setDatePickerModal(true)
