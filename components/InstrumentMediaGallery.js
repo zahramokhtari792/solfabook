@@ -6,6 +6,7 @@ import * as ScreenOrientation from 'expo-screen-orientation';
 import { imageUri } from '../services/URL';
 import { useAppTheme } from '../context/ThemeProvider';
 import InstrumentImageZoom from './InstrumentImageZoom';
+import { useGlobalAudio } from '../providers/GlobalAudioProvider';
 
 // The API sends paths relative to /storage. An absolute URL is also supported.
 export const instrumentMediaUrl = (path) => {
@@ -41,6 +42,7 @@ export default function InstrumentMediaGallery({ instrument, onVideoPlay }) {
     const [nativeFullscreen, setNativeFullscreen] = useState(false);
     const [zoomUri, setZoomUri] = useState(null);
     const { colors } = useAppTheme();
+    const { pausePlayback } = useGlobalAudio();
     const slides = useMemo(() => instrumentSlides(instrument), [instrument]);
     const listRef = useRef(null);
     const orientationQueueRef = useRef(Promise.resolve());
@@ -111,6 +113,7 @@ export default function InstrumentMediaGallery({ instrument, onVideoPlay }) {
                                             controls
                                             fullscreenOrientation="all"
                                             onFullscreenPlayerWillPresent={() => {
+                                                pausePlayback();
                                                 onVideoPlay?.();
                                                 setNativeFullscreen(true);
                                             }}
@@ -122,7 +125,7 @@ export default function InstrumentMediaGallery({ instrument, onVideoPlay }) {
                                     {index === activeIndex && playingIndex !== index && (
                                         <Pressable
                                             style={styles.playOverlay}
-                                            onPress={() => { onVideoPlay?.(); setPlayingIndex(index); }}
+                                            onPress={() => { pausePlayback(); onVideoPlay?.(); setPlayingIndex(index); }}
                                             accessibilityRole="button"
                                             accessibilityLabel="Play video"
                                         >
