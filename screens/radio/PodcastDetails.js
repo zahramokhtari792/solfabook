@@ -28,6 +28,7 @@ import { useAppTheme } from '../../context/ThemeProvider';
 import { useLoginModal } from '../../context/LoginProvider';
 import {
     deviceWidth,
+    langIsRTL,
     useNewStyles,
 } from '../../styles/NewStyles';
 import Loader from '../../components/Loader';
@@ -958,7 +959,7 @@ const PodcastDetails = ({
                     }
                 >
                     <Ionicons
-                        name="chevron-back"
+                        name={langIsRTL(lang) ? "chevron-back" : "chevron-forward"}
                         size={22}
                         color={colors.primary}
                     />
@@ -1166,25 +1167,25 @@ const PodcastDetails = ({
                                 NewStyles.border100,
                             ]}
                             onPress={() =>
-                                handleAdjacentPodcast('next')
+                                handleAdjacentPodcast('previous')
                             }
                             disabled={
-                                !nextPodcastId ||
+                                !previousPodcastId ||
                                 Boolean(switchingPodcastDirection)
                             }
-                            accessibilityLabel={t('Next podcast')}
+                            accessibilityLabel={t('Previous podcast')}
                         >
-                            {switchingPodcastDirection === 'next' ? (
+                            {switchingPodcastDirection === 'previous' ? (
                                 <ActivityIndicator
                                     size="small"
                                     color={colors.primary}
                                 />
                             ) : (
                                 <Ionicons
-                                    name="play-skip-forward"
+                                    name={langIsRTL(lang) ? "play-skip-forward" : "play-skip-back"}
                                     size={21}
                                     color={
-                                        nextPodcastId &&
+                                        previousPodcastId &&
                                             !switchingPodcastDirection
                                             ? colors.primary
                                             : colors.textMuted
@@ -1221,7 +1222,6 @@ const PodcastDetails = ({
                                 />
                             )}
                         </TouchableOpacity>
-
                         <TouchableOpacity
                             style={[
                                 style.sideControl,
@@ -1229,25 +1229,25 @@ const PodcastDetails = ({
                                 NewStyles.border100,
                             ]}
                             onPress={() =>
-                                handleAdjacentPodcast('previous')
+                                handleAdjacentPodcast('next')
                             }
                             disabled={
-                                !previousPodcastId ||
+                                !nextPodcastId ||
                                 Boolean(switchingPodcastDirection)
                             }
-                            accessibilityLabel={t('Previous podcast')}
+                            accessibilityLabel={t('Next podcast')}
                         >
-                            {switchingPodcastDirection === 'previous' ? (
+                            {switchingPodcastDirection === 'next' ? (
                                 <ActivityIndicator
                                     size="small"
                                     color={colors.primary}
                                 />
                             ) : (
                                 <Ionicons
-                                    name="play-skip-back"
+                                    name={langIsRTL(lang) ? "play-skip-back" : "play-skip-forward"}
                                     size={21}
                                     color={
-                                        previousPodcastId &&
+                                        nextPodcastId &&
                                             !switchingPodcastDirection
                                             ? colors.primary
                                             : colors.textMuted
@@ -1255,6 +1255,7 @@ const PodcastDetails = ({
                                 />
                             )}
                         </TouchableOpacity>
+
                     </View>
 
                     <View
