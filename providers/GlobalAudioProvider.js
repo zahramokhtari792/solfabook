@@ -122,6 +122,7 @@ export const GlobalAudioProvider = ({ children }) => {
         sourceUri,
         maxDurationSeconds,
         rate = 1,
+        artworkUri,
     }) => {
         const normalizedSource = String(sourceUri || '').trim();
         if (!ownerId || !normalizedSource) return false;
@@ -134,6 +135,7 @@ export const GlobalAudioProvider = ({ children }) => {
             id: track?.id ?? track?.file_gallery_id ?? normalizedSource,
             title: track?.title || '',
             track,
+            artworkUri: artworkUri || track?.image_url || track?.image_path || track?.cover_image_path || null,
             maxDurationSeconds: Number(maxDurationSeconds) > 0 ? Number(maxDurationSeconds) : null,
         };
         const sameTrack = previousMedia?.type === 'library'
@@ -179,6 +181,7 @@ export const GlobalAudioProvider = ({ children }) => {
         sourceUri,
         maxDurationSeconds,
         rate = 1,
+        artworkUri,
     }) => {
         const normalizedSource = String(sourceUri || '').trim();
         if (!ownerId || !normalizedSource) return false;
@@ -194,6 +197,7 @@ export const GlobalAudioProvider = ({ children }) => {
             id: track?.id ?? track?.file_gallery_id ?? normalizedSource,
             title: track?.title || '',
             track,
+            artworkUri: artworkUri || track?.image_url || track?.image_path || track?.cover_image_path || null,
             maxDurationSeconds: Number(maxDurationSeconds) > 0 ? Number(maxDurationSeconds) : null,
         };
         const sameTrack = previousMedia?.type === 'library'
@@ -512,19 +516,26 @@ export const GlobalAudioProvider = ({ children }) => {
                         ref={engineRef}
                         source={{
                             ...source,
-                            metadata: currentMedia?.type === 'podcast' ? {
-                                title: currentPodcast?.title || currentMedia?.title || 'Solfacast',
-                                artist: currentPodcast?.presenter?.name || currentPodcast?.author?.name || 'Solfacast',
-                                imageUri: resolveDlUrl(currentPodcast?.image_url) || undefined,
+                            metadata: currentMedia ? {
+                                title: currentMedia.title || currentPodcast?.title || 'Solfabook',
+                                artist: currentMedia.type === 'podcast'
+                                    ? (currentPodcast?.presenter?.name || currentPodcast?.author?.name || 'Solfacast')
+                                    : (currentMedia.track?.artist || currentMedia.track?.author?.name || currentMedia.track?.author || currentMedia.track?.publisher_name || 'Solfabook'),
+                                subtitle: currentMedia.type === 'podcast'
+                                    ? (currentPodcast?.series?.title || 'Solfacast')
+                                    : (currentMedia.track?.album_title || currentMedia.track?.collection_title || undefined),
+                                imageUri: currentMedia.type === 'podcast'
+                                    ? (resolveDlUrl(currentPodcast?.image_url) || undefined)
+                                    : (resolveDlUrl(currentMedia.artworkUri || currentMedia.track?.image_url || currentMedia.track?.image_path || currentMedia.track?.cover_image_path) || undefined),
                             } : undefined,
                         }}
                         style={styles.engine}
                         audioOnly
                         paused={!playbackStatus.playing}
                         rate={playbackStatus.rate}
-                        playInBackground={currentMedia?.type === 'podcast'}
-                        playWhenInactive={currentMedia?.type === 'podcast'}
-                        showNotificationControls={currentMedia?.type === 'podcast'}
+                        playInBackground={!!(currentMedia && source?.uri)}
+                        playWhenInactive={!!(currentMedia && source?.uri)}
+                        showNotificationControls={!!(currentMedia && source?.uri)}
                         ignoreSilentSwitch="ignore"
                         progressUpdateInterval={250}
                         onLoad={handleLoad}
