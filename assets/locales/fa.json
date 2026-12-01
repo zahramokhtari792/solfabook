@@ -512,5 +512,12 @@
     "radioEpisodeCount_one": "{{formattedCount}} قسمت",
     "radioEpisodeCount_other": "{{formattedCount}} قسمت",
     "radioPodcastCount_one": "{{formattedCount}} پادکست",
-    "radioPodcastCount_other": "{{formattedCount}} پادکست"
+    "radioPodcastCount_other": "{{formattedCount}} پادکست",
+    "A verification code has been sent to {{email}}.": "کد تأیید به {{email}} ارسال شد.",
+    "Verify email": "تأیید ایمیل",
+    "Already have an account? Sign In": "قبلاً ثبت‌نام کرده‌اید؟ وارد شوید",
+    "Create a new account": "ایجاد حساب جدید",
+    "Password must be at least 8 characters.": "رمز عبور باید حداقل ۸ نویسه باشد.",
+    "Unable to authenticate. Please try again.": "ورود یا ثبت‌نام انجام نشد. دوباره تلاش کنید.",
+    "Failed to send verification email.": "ارسال ایمیل تأیید انجام نشد."
 }
