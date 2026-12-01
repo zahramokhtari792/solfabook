@@ -447,5 +447,6 @@
     "radioEpisodeCount_one": "{{formattedCount}} bölüm",
     "radioEpisodeCount_other": "{{formattedCount}} bölüm",
     "radioPodcastCount_one": "{{formattedCount}} podcast",
-    "radioPodcastCount_other": "{{formattedCount}} podcast"
+    "radioPodcastCount_other": "{{formattedCount}} podcast",
+    "USDT total": "USDT toplamı"
 }
