@@ -443,5 +443,9 @@
     "Unable to load favorite podcasts": "Favori podcast'ler yüklenemedi.",
     "No favorite podcasts yet": "Henüz favori podcast'iniz yok.",
     "Tap the heart icon on a podcast to add it to your favorites.": "Bir podcast'i bu listeye eklemek için detay sayfasındaki kalp simgesine dokunun.",
-    "Favorite podcasts": "Favori podcast'ler"
+    "Favorite podcasts": "Favori podcast'ler",
+    "radioEpisodeCount_one": "{{formattedCount}} bölüm",
+    "radioEpisodeCount_other": "{{formattedCount}} bölüm",
+    "radioPodcastCount_one": "{{formattedCount}} podcast",
+    "radioPodcastCount_other": "{{formattedCount}} podcast"
 }
