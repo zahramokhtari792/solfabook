@@ -32,14 +32,12 @@ import { fetchUser } from '../../slices/userSlice';
 import { CaptureProtection } from '../../helpers/CaptureProtection';
 import { shareContent } from '../../helpers/ShareHelper';
 import { queryClient } from '../../lib/queryClient';
-import { useSubscriptionContentView } from '../../services/useSubscriptionContentView';
 
 const AlbumDetail = ({ route, navigation }) => {
     const params = route?.params;
     const fileId = params?.id;
     const userToken = useSelector(state => state.auth?.token)
     const user = useSelector(state => state.user?.data)
-    useSubscriptionContentView(fileId, userToken);
     const [loader, setLoader] = useState(true)
     const [refreshing, setRefreshing] = useState(false)
 
