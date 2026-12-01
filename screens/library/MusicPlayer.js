@@ -26,6 +26,7 @@ import { useQuery } from '@tanstack/react-query'
 import LibraryFileLoadError from '../../components/LibraryFileLoadError'
 import { ImageBackground } from 'expo-image';
 import { useAppTheme } from '../../context/ThemeProvider';
+import { useSubscriptionContentView } from '../../services/useSubscriptionContentView';
 
 const MusicPlayer = ({ route, navigation }) => {
 
@@ -38,6 +39,7 @@ const MusicPlayer = ({ route, navigation }) => {
 
   const user = useSelector(state => state.user?.data)
   const userToken = useSelector(state => state.auth?.token)
+  useSubscriptionContentView(file?.id, userToken);
 
   const [currentIndex, setCurrentIndex] = useState(0)
   const [musicIndex, setMusicIndex] = useState(0)
