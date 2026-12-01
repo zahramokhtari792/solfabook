@@ -245,7 +245,7 @@ export default function LoginModal() {
         <Modal animationType='fade' style={{}} transparent={true} visible={loginModal} onRequestClose={() => { hideModal() }}>
             <KeyboardAvoidingView behavior={Platform.OS == "ios" ? 'height' : 'height'} keyboardVerticalOffset={0} style={{ flex: 1 }}>
                 <View style={[styles.container, NewStyles.center]}>
-                    <View style={[styles.modalView, NewStyles.border10]}>
+                    <View style={[styles.modalView, NewStyles.border10, authMethod === 'email' && { height: 'auto', minHeight: emailCode ? 420 : emailMode === 'register' ? 560 : 480, paddingVertical: 22 }]}>
                         <View style={[NewStyles.rowWrapper]}>
                             <View style={{ flex: 1, alignItems: 'flex-end' }}>
                                 <Pressable style={{ padding: 5, }} onPress={() => { hideModal() }}>
