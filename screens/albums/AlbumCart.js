@@ -16,6 +16,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { fetchUser } from '../../slices/userSlice';
 import PaymentModal from '../../components/PaymentModal';
 import { useCryptoCheckout } from '../../hooks/useCryptoCheckout';
+import { getCryptoSettings } from '../../services/cryptoPayments';
 import * as Linking from "expo-linking";
 
 const AlbumCart = () => {
@@ -32,7 +33,9 @@ const AlbumCart = () => {
     const userToken = useSelector(state => state.auth?.token)
     const user = useSelector(state => state.user?.data)
     const [fileGalleryId, setFileGalleryId] = useState()
-    const [paymentModal, setPaymentModal] = useState(false)
+    const [cryptoEnabled, setCryptoEnabled] = useState(false)
+    const allTracksHaveUsdtPrice = data.length > 0 && data.every(item => Number(item?.file_gallery?.usdt_price) > 0)
+    useEffect(() => { getCryptoSettings().then(settings => setCryptoEnabled(Boolean(settings?.enabled))).catch(() => setCryptoEnabled(false)); }, [])
     const { payWithCrypto } = useCryptoCheckout(userToken, () => {
         fetchAlbumCarts();
         dispatch(fetchUser(userToken));
@@ -190,7 +193,7 @@ const AlbumCart = () => {
             />
             {data?.length > 0 && <View style={{ width: '100%', backgroundColor: themeColor1.bgColor(0.1), paddingHorizontal: '5%', paddingTop: 20 }}>
                 <Text style={NewStyles.title10}>{t("Total price")}: {formatPrice(totalPrice())} {t("currency unit")}</Text>
-                <Text style={NewStyles.title10}>{data.reduce((sum, item) => sum + (Number(item?.file_gallery?.usdt_price) || 0), 0).toFixed(2)} USDT</Text>
+                {allTracksHaveUsdtPrice && <Text style={NewStyles.title10}>{t('USDT total')}: {data.reduce((sum, item) => sum + Number(item.file_gallery.usdt_price), 0).toFixed(2)} USDT</Text>}
                 <View style={[NewStyles.row, { gap: 10, }]}>
                     <View style={{ flex: 1 }}>
                         <Button
@@ -209,11 +212,10 @@ const AlbumCart = () => {
                             }}
                         />
                     </View>}
-                    <View style={{ flex: 1 }}>
-                        <Button title={t('Payment')} onPress={() => setPaymentModal(true)} />
-                    </View>
+                    {cryptoEnabled && <View style={{ flex: 1 }}>
+                        <Button title={t('Pay directly with crypto')} disabled={!allTracksHaveUsdtPrice} onPress={() => payWithCrypto({ album_cart: true })} />
+                    </View>}
                 </View>
-                <PaymentModal modal={paymentModal} setModal={setPaymentModal} wallet={walletPayment} payment={gatewayAlbumCartPayment} crypto={() => { setPaymentModal(false); payWithCrypto({ album_cart: true }); }} />
             </View>}
         </SafeAreaView>
     )
