@@ -96,6 +96,7 @@ const FilesProduct = ({ item, type, explore }) => {
                     <View style={[{ alignItems: 'flex-start', width: '100%' }, item?.discounted_price && NewStyles.rowWrapper]}>
                         {item?.discounted_price && <Text style={[NewStyles.discountText, NewStyles.text1, { fontSize: 11 }]}>{formatPrice(item?.price)} {t('currency unit')}</Text>}
                         <Text style={NewStyles.text10}>{item?.price == 0 ? t('Free') : formatPrice(item?.discounted_price ?? item?.price) + ' ' + t('currency unit')}</Text>
+                        {Number(item?.usdt_price) > 0 && <Text style={[NewStyles.text3, { marginTop: 2 }]}>{Number(item.usdt_price).toFixed(2)} USDT</Text>}
                     </View>
                 </View>
 
