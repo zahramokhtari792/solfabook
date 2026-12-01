@@ -1,9 +1,28 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
+import React, {
+    createContext,
+    useCallback,
+    useContext,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
+import { StyleSheet, View } from 'react-native';
+import Video from 'react-native-video';
 import { resolveDlUrl } from '../services/URL';
 import { registerPodcastPlay } from '../services/radioApi';
 
 const GlobalAudioContext = createContext(null);
+
+const INITIAL_STATUS = {
+    playing: false,
+    isBuffering: false,
+    isLoaded: false,
+    currentTime: 0,
+    duration: 0,
+    didJustFinish: false,
+    error: null,
+    rate: 1,
+};
 
 const makeClientUuid = () => {
     const random = () => Math.floor(Math.random() * 0x10000).toString(16).padStart(4, '0');
@@ -11,57 +30,69 @@ const makeClientUuid = () => {
 };
 
 export const GlobalAudioProvider = ({ children }) => {
-    const playerRef = useRef(null);
-    const podcastRef = useRef(null);
+    // There is exactly one native audio engine for every app audio source.
+    const engineRef = useRef(null);
+    const currentMediaRef = useRef(null);
+    const currentPodcastRef = useRef(null);
+    const sourceRef = useRef(null);
+    const pendingSeekRef = useRef(null);
+    const ownerCallbacksRef = useRef(new Map());
     const clientUuidRef = useRef(makeClientUuid());
+
+    const [source, setSource] = useState(null);
+    const [currentMedia, setCurrentMedia] = useState(null);
     const [currentPodcast, setCurrentPodcast] = useState(null);
-    const [status, setStatus] = useState({
-        playing: false,
-        isBuffering: false,
-        isLoaded: false,
-        currentTime: 0,
-        duration: 0,
-        didJustFinish: false,
-        error: null,
-    });
+    const [playbackStatus, setPlaybackStatus] = useState(INITIAL_STATUS);
     const [playbackTransition, setPlaybackTransition] = useState(null);
 
-    useEffect(() => {
-        const player = createAudioPlayer(null, { updateInterval: 500 });
-        playerRef.current = player;
+    const updateCurrentMedia = useCallback(nextMedia => {
+        currentMediaRef.current = nextMedia;
+        setCurrentMedia(nextMedia);
+    }, []);
 
-        const subscription = player.addListener('playbackStatusUpdate', nextStatus => {
-            setStatus(nextStatus);
+    const updateSource = useCallback(nextSource => {
+        sourceRef.current = nextSource;
+        setSource(nextSource);
+    }, []);
+
+    const notifyOwnerInactive = useCallback(ownerId => {
+        if (!ownerId) return;
+        ownerCallbacksRef.current.get(ownerId)?.();
+    }, []);
+
+    const notifyLibraryOwners = useCallback(exceptOwnerId => {
+        ownerCallbacksRef.current.forEach((callback, ownerId) => {
+            if (ownerId !== exceptOwnerId) callback?.();
         });
-
-        setAudioModeAsync({
-            playsInSilentMode: true,
-            shouldPlayInBackground: true,
-            interruptionMode: 'doNotMix',
-        }).catch(error => console.warn('Unable to configure podcast audio:', error));
-
-        return () => {
-            subscription.remove();
-            player.remove();
-            playerRef.current = null;
-        };
     }, []);
 
     const playPodcast = useCallback((podcast, options = {}) => {
-        const player = playerRef.current;
         const audioUrl = resolveDlUrl(podcast?.audio_url);
-        if (!player || !podcast?.id || !audioUrl) return;
+        if (!podcast?.id || !audioUrl) return false;
 
-        const previousId = podcastRef.current?.id;
+        const previousId = currentPodcastRef.current?.id;
         const nextPodcast = { ...podcast };
-        podcastRef.current = nextPodcast;
-        setCurrentPodcast(nextPodcast);
+        const nextMedia = {
+            type: 'podcast',
+            id: nextPodcast.id,
+            title: nextPodcast.title || '',
+            podcast: nextPodcast,
+            ownerId: null,
+            maxDurationSeconds: null,
+        };
 
-        player.pause();
-        player.replace(audioUrl);
-        const startAt = Math.max(0, Number(options.startAt) || 0);
-        if (startAt > 0) player.seekTo(startAt);
-        player.play();
+        notifyLibraryOwners();
+        currentPodcastRef.current = nextPodcast;
+        updateCurrentMedia(nextMedia);
+        setCurrentPodcast(nextPodcast);
+        updateSource({ uri: audioUrl });
+        pendingSeekRef.current = Math.max(0, Number(options.startAt) || 0);
+        setPlaybackStatus({
+            ...INITIAL_STATUS,
+            playing: true,
+            isBuffering: true,
+            currentTime: pendingSeekRef.current,
+        });
 
         if (String(previousId) !== String(podcast.id)) {
             registerPodcastPlay({
@@ -75,68 +106,431 @@ export const GlobalAudioProvider = ({ children }) => {
                     toPodcastId: podcast.id,
                     nonce: Date.now(),
                 });
+            } else {
+                setPlaybackTransition(null);
             }
+        } else if (!options.transition) {
+            setPlaybackTransition(null);
+        }
+
+        return true;
+    }, [notifyLibraryOwners, updateCurrentMedia, updateSource]);
+
+    const playLibraryTrack = useCallback(({
+        ownerId,
+        track,
+        sourceUri,
+        maxDurationSeconds,
+        rate = 1,
+    }) => {
+        const normalizedSource = String(sourceUri || '').trim();
+        if (!ownerId || !normalizedSource) return false;
+
+        const previousMedia = currentMediaRef.current;
+        const normalizedRate = Number(rate) > 0 ? Number(rate) : 1;
+        const nextMedia = {
+            type: 'library',
+            ownerId,
+            id: track?.id ?? track?.file_gallery_id ?? normalizedSource,
+            title: track?.title || '',
+            track,
+            maxDurationSeconds: Number(maxDurationSeconds) > 0 ? Number(maxDurationSeconds) : null,
+        };
+        const sameTrack = previousMedia?.type === 'library'
+            && previousMedia.ownerId === ownerId
+            && String(previousMedia.id ?? '') === String(nextMedia.id ?? '')
+            && sourceRef.current?.uri === normalizedSource;
+
+        notifyLibraryOwners(ownerId);
+        currentPodcastRef.current = null;
+        setCurrentPodcast(null);
+        setPlaybackTransition(null);
+        updateCurrentMedia(nextMedia);
+
+        if (!sameTrack) {
+            updateSource({ uri: normalizedSource });
+            pendingSeekRef.current = null;
+            setPlaybackStatus({
+                ...INITIAL_STATUS,
+                playing: true,
+                isBuffering: true,
+                rate: normalizedRate,
+            });
+        } else {
+            if (playbackStatus.didJustFinish) {
+                engineRef.current?.seek(0);
+            }
+            setPlaybackStatus(current => ({
+                ...current,
+                playing: true,
+                currentTime: current.didJustFinish ? 0 : current.currentTime,
+                didJustFinish: false,
+                error: null,
+                rate: normalizedRate,
+            }));
+        }
+
+        return true;
+    }, [notifyLibraryOwners, playbackStatus.didJustFinish, updateCurrentMedia, updateSource]);
+
+    const prepareLibraryTrack = useCallback(({
+        ownerId,
+        track,
+        sourceUri,
+        maxDurationSeconds,
+        rate = 1,
+    }) => {
+        const normalizedSource = String(sourceUri || '').trim();
+        if (!ownerId || !normalizedSource) return false;
+
+        const previousMedia = currentMediaRef.current;
+        if (previousMedia?.type === 'podcast') return false;
+        if (previousMedia?.type === 'library' && previousMedia.ownerId !== ownerId) return false;
+
+        const normalizedRate = Number(rate) > 0 ? Number(rate) : 1;
+        const nextMedia = {
+            type: 'library',
+            ownerId,
+            id: track?.id ?? track?.file_gallery_id ?? normalizedSource,
+            title: track?.title || '',
+            track,
+            maxDurationSeconds: Number(maxDurationSeconds) > 0 ? Number(maxDurationSeconds) : null,
+        };
+        const sameTrack = previousMedia?.type === 'library'
+            && previousMedia.ownerId === ownerId
+            && String(previousMedia.id ?? '') === String(nextMedia.id ?? '')
+            && sourceRef.current?.uri === normalizedSource;
+
+        currentPodcastRef.current = null;
+        setCurrentPodcast(null);
+        updateCurrentMedia(nextMedia);
+
+        if (!sameTrack) {
+            updateSource({ uri: normalizedSource });
+            pendingSeekRef.current = null;
+            setPlaybackStatus({
+                ...INITIAL_STATUS,
+                rate: normalizedRate,
+            });
+        } else {
+            setPlaybackStatus(current => ({
+                ...current,
+                rate: normalizedRate,
+            }));
+        }
+
+        return true;
+    }, [updateCurrentMedia, updateSource]);
+
+    const pausePlayback = useCallback(ownerId => {
+        const media = currentMediaRef.current;
+        if (!media || (ownerId && media.ownerId !== ownerId)) return false;
+
+        setPlaybackStatus(current => ({
+            ...current,
+            playing: false,
+        }));
+        notifyOwnerInactive(media.ownerId);
+        return true;
+    }, [notifyOwnerInactive]);
+
+    const resumePlayback = useCallback(ownerId => {
+        const media = currentMediaRef.current;
+        if (!media || (ownerId && media.ownerId !== ownerId)) return false;
+
+        if (playbackStatus.didJustFinish) {
+            engineRef.current?.seek(0);
+        }
+        setPlaybackStatus(current => ({
+            ...current,
+            playing: true,
+            currentTime: current.didJustFinish ? 0 : current.currentTime,
+            didJustFinish: false,
+            error: null,
+        }));
+        return true;
+    }, [playbackStatus.didJustFinish]);
+
+    const togglePlayback = useCallback(() => {
+        const media = currentMediaRef.current;
+        if (!media) return;
+
+        if (!playbackStatus.playing && playbackStatus.didJustFinish) {
+            engineRef.current?.seek(0);
+        }
+        if (playbackStatus.playing) {
+            notifyOwnerInactive(media.ownerId);
+        }
+        setPlaybackStatus(current => ({
+            ...current,
+            playing: !current.playing,
+            currentTime: !current.playing && current.didJustFinish ? 0 : current.currentTime,
+            didJustFinish: false,
+            error: null,
+        }));
+    }, [notifyOwnerInactive, playbackStatus.didJustFinish, playbackStatus.playing]);
+
+    const seekTo = useCallback(seconds => {
+        const media = currentMediaRef.current;
+        if (!media) return;
+
+        const duration = Number(playbackStatus.duration) || 0;
+        const limit = Number(media.maxDurationSeconds) || 0;
+        const max = limit > 0 ? Math.min(duration || limit, limit) : duration;
+        const requested = Math.max(0, Number(seconds) || 0);
+        const target = max > 0 ? Math.min(requested, max) : requested;
+
+        if (!playbackStatus.isLoaded) {
+            pendingSeekRef.current = target;
+        } else {
+            engineRef.current?.seek(target);
+        }
+
+        setPlaybackStatus(current => ({
+            ...current,
+            currentTime: target,
+            didJustFinish: false,
+        }));
+    }, [playbackStatus.duration, playbackStatus.isLoaded]);
+
+    const setPlaybackRate = useCallback((rate, ownerId) => {
+        if (ownerId && currentMediaRef.current?.ownerId !== ownerId) return;
+        const normalizedRate = Number(rate) > 0 ? Number(rate) : 1;
+        setPlaybackStatus(current => ({
+            ...current,
+            rate: normalizedRate,
+        }));
+    }, []);
+
+    const stopPlayback = useCallback(ownerId => {
+        const media = currentMediaRef.current;
+        if (ownerId && media?.ownerId !== ownerId) return false;
+
+        notifyOwnerInactive(media?.ownerId);
+        currentPodcastRef.current = null;
+        pendingSeekRef.current = null;
+        updateCurrentMedia(null);
+        setCurrentPodcast(null);
+        setPlaybackTransition(null);
+        updateSource(null);
+        setPlaybackStatus(INITIAL_STATUS);
+        return true;
+    }, [notifyOwnerInactive, updateCurrentMedia, updateSource]);
+
+    const closePlayer = useCallback(() => {
+        stopPlayback();
+    }, [stopPlayback]);
+
+    const registerLibraryOwner = useCallback((ownerId, onInactive) => {
+        if (!ownerId) return () => {};
+        ownerCallbacksRef.current.set(ownerId, onInactive);
+
+        return () => {
+            ownerCallbacksRef.current.delete(ownerId);
+            if (
+                currentMediaRef.current?.type === 'library'
+                && currentMediaRef.current.ownerId === ownerId
+            ) {
+                currentPodcastRef.current = null;
+                pendingSeekRef.current = null;
+                updateCurrentMedia(null);
+                setCurrentPodcast(null);
+                setPlaybackTransition(null);
+                updateSource(null);
+                setPlaybackStatus(INITIAL_STATUS);
+            }
+        };
+    }, [updateCurrentMedia, updateSource]);
+
+    const isCurrentPodcast = useCallback(id => (
+        !!currentPodcastRef.current?.id
+        && String(currentPodcastRef.current.id) === String(id)
+    ), []);
+
+    const updateCurrentPodcast = useCallback(updater => {
+        const next = typeof updater === 'function'
+            ? updater(currentPodcastRef.current)
+            : updater;
+        currentPodcastRef.current = next;
+        setCurrentPodcast(next);
+
+        if (currentMediaRef.current?.type === 'podcast' && next) {
+            updateCurrentMedia({
+                ...currentMediaRef.current,
+                id: next.id,
+                title: next.title || '',
+                podcast: next,
+            });
+        }
+    }, [updateCurrentMedia]);
+
+    const handleLoad = useCallback(meta => {
+        const media = currentMediaRef.current;
+        const rawDuration = Math.max(0, Number(meta?.duration) || 0);
+        const limit = Number(media?.maxDurationSeconds) || 0;
+        const duration = limit > 0 ? Math.min(rawDuration, limit) : rawDuration;
+
+        setPlaybackStatus(current => ({
+            ...current,
+            duration,
+            isLoaded: true,
+            isBuffering: false,
+            error: null,
+        }));
+
+        if (pendingSeekRef.current !== null) {
+            const target = Math.max(0, Math.min(pendingSeekRef.current, duration || pendingSeekRef.current));
+            pendingSeekRef.current = null;
+            engineRef.current?.seek(target);
+            setPlaybackStatus(current => ({
+                ...current,
+                currentTime: target,
+            }));
         }
     }, []);
 
-    const togglePlayback = useCallback(() => {
-        const player = playerRef.current;
-        if (!player || !podcastRef.current) return;
-        if (player.playing) player.pause();
-        else player.play();
+    const handleProgress = useCallback(progress => {
+        const currentTime = Math.max(0, Number(progress?.currentTime) || 0);
+        const media = currentMediaRef.current;
+        const limit = Number(media?.maxDurationSeconds) || 0;
+
+        if (limit > 0 && currentTime >= limit) {
+            engineRef.current?.seek(limit);
+            setPlaybackStatus(current => ({
+                ...current,
+                currentTime: limit,
+                playing: false,
+                isBuffering: false,
+            }));
+            notifyOwnerInactive(media?.ownerId);
+            return;
+        }
+
+        setPlaybackStatus(current => ({
+            ...current,
+            currentTime,
+            didJustFinish: false,
+        }));
+    }, [notifyOwnerInactive]);
+
+    const handleBuffer = useCallback(buffer => {
+        setPlaybackStatus(current => ({
+            ...current,
+            isBuffering: !!buffer?.isBuffering,
+        }));
     }, []);
 
-    const seekTo = useCallback(seconds => {
-        const player = playerRef.current;
-        if (!player) return;
-        const target = Math.max(0, Math.min(Number(seconds) || 0, Number(player.duration) || Number(seconds) || 0));
-        player.seekTo(target);
-    }, []);
+    const handleEnd = useCallback(() => {
+        const media = currentMediaRef.current;
+        setPlaybackStatus(current => ({
+            ...current,
+            playing: false,
+            isBuffering: false,
+            didJustFinish: true,
+        }));
+        notifyOwnerInactive(media?.ownerId);
+    }, [notifyOwnerInactive]);
 
-    const closePlayer = useCallback(() => {
-        playerRef.current?.pause();
-        podcastRef.current = null;
-        setCurrentPodcast(null);
-        setStatus({
+    const handleError = useCallback(error => {
+        const media = currentMediaRef.current;
+        setPlaybackStatus(current => ({
+            ...current,
             playing: false,
             isBuffering: false,
             isLoaded: false,
-            currentTime: 0,
-            duration: 0,
-            didJustFinish: false,
-            error: null,
-        });
-    }, []);
+            error: error?.errorString
+                || error?.error?.localizedDescription
+                || error?.error?.code
+                || 'Audio playback failed',
+        }));
+        notifyOwnerInactive(media?.ownerId);
+        console.warn('Audio playback failed:', error);
+    }, [notifyOwnerInactive]);
 
-    const updateCurrentPodcast = useCallback(updater => {
-        setCurrentPodcast(current => {
-            const next = typeof updater === 'function' ? updater(current) : updater;
-            podcastRef.current = next;
-            return next;
-        });
+    const handleSeek = useCallback(event => {
+        const currentTime = Number(event?.currentTime);
+        if (!Number.isFinite(currentTime)) return;
+        setPlaybackStatus(current => ({
+            ...current,
+            currentTime: Math.max(0, currentTime),
+        }));
     }, []);
-
-    const isCurrentPodcast = useCallback(id => (
-        !!podcastRef.current?.id && String(podcastRef.current.id) === String(id)
-    ), []);
 
     const value = useMemo(() => ({
         currentPodcast,
-        paused: !status.playing,
-        buffering: !!status.isBuffering,
-        loaded: !!status.isLoaded,
-        currentTime: Number(status.currentTime) || 0,
-        duration: Number(status.duration) || 0,
+        currentMedia,
+        playbackStatus,
+        paused: !playbackStatus.playing,
+        buffering: !!playbackStatus.isBuffering,
+        loaded: !!playbackStatus.isLoaded,
+        currentTime: Number(playbackStatus.currentTime) || 0,
+        duration: Number(playbackStatus.duration) || 0,
         playbackTransition,
         playPodcast,
+        playLibraryTrack,
+        prepareLibraryTrack,
         togglePlayback,
+        pausePlayback,
+        resumePlayback,
         seekTo,
+        setPlaybackRate,
+        stopPlayback,
         closePlayer,
+        registerLibraryOwner,
         isCurrentPodcast,
         updateCurrentPodcast,
-    }), [currentPodcast, status, playbackTransition, playPodcast, togglePlayback, seekTo, closePlayer, isCurrentPodcast, updateCurrentPodcast]);
+    }), [
+        currentPodcast,
+        currentMedia,
+        playbackStatus,
+        playbackTransition,
+        playPodcast,
+        playLibraryTrack,
+        prepareLibraryTrack,
+        togglePlayback,
+        pausePlayback,
+        resumePlayback,
+        seekTo,
+        setPlaybackRate,
+        stopPlayback,
+        closePlayer,
+        registerLibraryOwner,
+        isCurrentPodcast,
+        updateCurrentPodcast,
+    ]);
 
-    return <GlobalAudioContext.Provider value={value}>{children}</GlobalAudioContext.Provider>;
+    const engineKey = currentMedia && source?.uri
+        ? currentMedia.type + ':' + source.uri
+        : null;
+
+    return (
+        <GlobalAudioContext.Provider value={value}>
+            <View pointerEvents="none" accessible={false} style={styles.engineHost}>
+                {source?.uri ? (
+                    <Video
+                        key={engineKey}
+                        ref={engineRef}
+                        source={source}
+                        style={styles.engine}
+                        audioOnly
+                        paused={!playbackStatus.playing}
+                        rate={playbackStatus.rate}
+                        playInBackground={!!currentMedia}
+                        playWhenInactive={!!currentMedia}
+                        ignoreSilentSwitch="ignore"
+                        progressUpdateInterval={250}
+                        onLoad={handleLoad}
+                        onProgress={handleProgress}
+                        onBuffer={handleBuffer}
+                        onEnd={handleEnd}
+                        onError={handleError}
+                        onSeek={handleSeek}
+                    />
+                ) : null}
+            </View>
+            {children}
+        </GlobalAudioContext.Provider>
+    );
 };
 
 export const useGlobalAudio = () => {
@@ -144,3 +538,19 @@ export const useGlobalAudio = () => {
     if (!context) throw new Error('useGlobalAudio must be used inside GlobalAudioProvider');
     return context;
 };
+
+const styles = StyleSheet.create({
+    engineHost: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        width: 1,
+        height: 1,
+        opacity: 0,
+        overflow: 'hidden',
+    },
+    engine: {
+        width: 1,
+        height: 1,
+    },
+});
