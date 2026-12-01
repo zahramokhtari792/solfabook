@@ -23,6 +23,7 @@ import * as FileSystem from 'expo-file-system/legacy'
 import { useQuery } from '@tanstack/react-query'
 import LibraryFileLoadError from '../../components/LibraryFileLoadError'
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSubscriptionContentView } from '../../services/useSubscriptionContentView';
 
 const PictureAudio = ({ route }) => {
 
@@ -34,6 +35,7 @@ const PictureAudio = ({ route }) => {
   const NewStyles = useNewStyles(lang)
 
   const userToken = useSelector(state => state.auth?.token)
+  useSubscriptionContentView(id, userToken);
 
   const [musicIndex, setMusicIndex] = useState(0)
   const [playing, setPlaying] = useState(false)
