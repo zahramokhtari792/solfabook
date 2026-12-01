@@ -27,6 +27,7 @@ export default function AudioPlayer({
     initialLocalUri,
     initialSourceType,
     playNow,
+    artworkUri,
 }) {
     const { i18n } = useTranslation();
     const lang = i18n.resolvedLanguage ?? i18n.language ?? 'en';
@@ -56,7 +57,6 @@ export default function AudioPlayer({
     const instanceKey = instanceKeyRef.current;
     const isActive = currentMedia?.type === 'library' && currentMedia.ownerId === instanceKey;
     const skipNextParentStartRef = useRef(false);
-    const previousTrackIdRef = useRef(trackId);
     const previousPlayingRef = useRef(playing);
 
     // ms
@@ -81,6 +81,7 @@ export default function AudioPlayer({
     const cacheDir = `${FileSystem.documentDirectory}audio-cache/`;
     const fileName = remotePath ? remotePath.split('/').pop() : null;
     const trackId = audio?.[index]?.id ?? audio?.[index]?.file_gallery_id ?? index;
+    const previousTrackIdRef = useRef(trackId);
     const safeFileName = fileName ? `${trackId}_${fileName}` : `${trackId}.bin`;
     const localPath = `${cacheDir}${safeFileName}`;
     const localDonePath = `${localPath}.complete`;
@@ -231,6 +232,7 @@ export default function AudioPlayer({
             sourceUri,
             maxDurationSeconds: maxPreviewSeconds,
             rate,
+            artworkUri,
         });
 
         if (started) {
@@ -244,6 +246,7 @@ export default function AudioPlayer({
         localUri,
         maxPreviewSeconds,
         playLibraryTrack,
+        artworkUri,
         playing,
         rate,
         remoteUri,
@@ -442,9 +445,11 @@ export default function AudioPlayer({
             sourceUri,
             maxDurationSeconds: maxPreviewSeconds,
             rate,
+            artworkUri,
         });
     }, [
         audio,
+        artworkUri,
         currentMedia?.ownerId,
         currentMedia?.type,
         index,
