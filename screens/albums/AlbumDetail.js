@@ -753,7 +753,7 @@ const AlbumDetail = ({ route, navigation }) => {
                             <Ionicons name='close' color={themeColor6.bgColor(1)} size={20} />
                         </TouchableOpacity>
                     </View>
-                    <AudioPlayer audio={tracks} setIndex={setMusicIndex} index={musicIndex} playing={playing} setPlaying={setPlaying} playNow={playNow} maxPreviewSeconds={25} />
+                    <AudioPlayer audio={tracks} setIndex={setMusicIndex} index={musicIndex} playing={playing} setPlaying={setPlaying} playNow={playNow} maxPreviewSeconds={25} artworkUri={data?.image_gallery?.image_path ? `${dlUrl}/${data.image_gallery.image_path}` : undefined} />
                 </View>
             }
         </SafeAreaView >
