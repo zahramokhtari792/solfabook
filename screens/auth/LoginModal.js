@@ -30,6 +30,12 @@ export default function LoginModal() {
     const styles = useMemo(() => makeLocalStyles(colors), [colors]);
     const [loading, setLoading] = useState(false);
     const [loginWithPassword, setLoginWithPassword] = useState(false);
+    const [authMethod, setAuthMethod] = useState('phone');
+    const [emailMode, setEmailMode] = useState('login');
+    const [email, setEmail] = useState('');
+    const [emailCode, setEmailCode] = useState(false);
+    const [emailPassword, setEmailPassword] = useState('');
+    const [emailPasswordConfirmation, setEmailPasswordConfirmation] = useState('');
     const [phone, setPhone] = useState('');
     const [value, setValue] = useState('');
     const [password, setPassword] = useState('');
@@ -58,6 +64,101 @@ export default function LoginModal() {
 
         return () => clearTimeout(focusTimeout);
     }, [loginModal, code, loginWithPassword, ref]);
+
+
+    const completeAuthentication = async data => {
+        const userToken = String(data?.token || '');
+        if (!userToken) throw new Error('Authentication token was not returned.');
+        await AsyncStorage.setItem('userId', String(data?.userId ?? ''));
+        await AsyncStorage.setItem('userToken', userToken);
+        dispatch(setToken(userToken));
+        dispatch(fetchUser(userToken));
+        setEmail('');
+        setEmailCode(false);
+        setEmailPassword('');
+        setEmailPasswordConfirmation('');
+        setValue('');
+        setError('');
+        hideModal();
+    };
+
+    const emailRequest = async (endpoint, payload) => {
+        const response = await axios.post(`${uri}/email/${endpoint}`, payload, {
+            headers: { Accept: 'application/json' },
+        });
+        return response.data;
+    };
+
+    const handleEmailSubmit = async () => {
+        const normalizedEmail = email.trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+            setError(t('The email address you entered is not valid.'));
+            return;
+        }
+        if (!emailPassword) {
+            setError(t('Please enter your password.'));
+            return;
+        }
+        if (emailMode === 'register' && emailPassword.length < 8) {
+            setError(t('Password must be at least 8 characters.'));
+            return;
+        }
+        if (emailMode === 'register' && emailPassword !== emailPasswordConfirmation) {
+            setError(t('Password and repeat password do not match.'));
+            return;
+        }
+        setLoading(true);
+        setError('');
+        try {
+            const result = await emailRequest(
+                emailMode === 'register' ? 'register' : 'login',
+                emailMode === 'register'
+                    ? { email: normalizedEmail, password: emailPassword, password_confirmation: emailPasswordConfirmation }
+                    : { email: normalizedEmail, password: emailPassword }
+            );
+            if (result?.requires_verification) {
+                setEmail(normalizedEmail);
+                setEmailCode(true);
+                setValue('');
+            } else {
+                await completeAuthentication(result);
+            }
+        } catch (requestError) {
+            setError(requestError?.response?.data?.message || t('Unable to authenticate. Please try again.'));
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const verifyEmailCode = async () => {
+        if (!/^\d{6}$/.test(value)) {
+            setError(t('Please enter the code correctly.'));
+            return;
+        }
+        setLoading(true);
+        setError('');
+        try {
+            const result = await emailRequest('verify', { email: email.trim().toLowerCase(), code: value });
+            await completeAuthentication(result);
+        } catch (requestError) {
+            setValue('');
+            setError(requestError?.response?.data?.message || t('The entered code is not correct!'));
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const resendEmailCode = async () => {
+        setLoading(true);
+        setError('');
+        try {
+            await emailRequest('resend-code', { email: email.trim().toLowerCase() });
+        } catch (requestError) {
+            setError(requestError?.response?.data?.message || t('Failed to send verification email.'));
+        } finally {
+            setLoading(false);
+        }
+    };
 
     const validatePhone = () => {
         if (phone.match(/^09\d{9}$/)) {
@@ -154,7 +255,33 @@ export default function LoginModal() {
                             <Text style={NewStyles.title10}> {t('Login | Register')} </Text>
                             <View style={{ flex: 1 }} />
                         </View>
-                        {!code ?
+                        <View style={[NewStyles.row, { width: '100%', justifyContent: 'center', marginBottom: 12, gap: 8 }]}>
+                            <TransparentButton title={t('Phone Number')} onPress={() => { setAuthMethod('phone'); setError(''); setCode(false); setEmailCode(false); }} />
+                            <TransparentButton title={t('Email')} onPress={() => { setAuthMethod('email'); setError(''); setCode(false); setEmailCode(false); }} />
+                        </View>
+                        {authMethod === 'email' ? (
+                            <View style={[styles.wrapper, { width: '100%' }]}>
+                                {emailCode ? (
+                                    <>
+                                        <Text style={NewStyles.text10}>{t('A verification code has been sent to {{email}}.', { email })}</Text>
+                                        <CodeField ref={ref} {...props} value={value} onChangeText={setValue} cellCount={6} rootStyle={{ width: '100%', height: 48, alignSelf: 'center' }} textInputStyle={{ opacity: 0.02, zIndex: 10, elevation: 10 }} autoFocus keyboardType="number-pad" textContentType="oneTimeCode" renderCell={({ index, symbol, isFocused }) => <Text key={index} style={[styles.cell, NewStyles.border10]} onLayout={getCellOnLayoutHandler(index)}>{symbol || (isFocused ? <Cursor /> : null)}</Text>} />
+                                        {error ? <Text style={NewStyles.text6}>{error}</Text> : null}
+                                        <Button title={t('Verify email')} loading={loading} onPress={verifyEmailCode} />
+                                        <TransparentButton title={t('Resend Code')} onPress={resendEmailCode} />
+                                        <TransparentButton title={t('Change Email Address')} onPress={() => { setEmailCode(false); setValue(''); setError(''); }} />
+                                    </>
+                                ) : (
+                                    <>
+                                        <TextInput style={[NewStyles.textInput, { backgroundColor: themeColor3.bgColor(0.2) }, NewStyles.text, NewStyles.border10, Platform.OS === 'web' && NewStyles.noZoomInput]} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" placeholderTextColor={colors.textMuted} placeholder={t('Email Address')} value={email} onChangeText={setEmail} />
+                                        <TextInput style={[NewStyles.textInput, { backgroundColor: themeColor3.bgColor(0.2) }, NewStyles.text, NewStyles.border10, Platform.OS === 'web' && NewStyles.noZoomInput]} secureTextEntry autoCapitalize="none" autoComplete={emailMode === 'register' ? 'new-password' : 'current-password'} placeholderTextColor={colors.textMuted} placeholder={t('Password')} value={emailPassword} onChangeText={setEmailPassword} />
+                                        {emailMode === 'register' ? <TextInput style={[NewStyles.textInput, { backgroundColor: themeColor3.bgColor(0.2) }, NewStyles.text, NewStyles.border10, Platform.OS === 'web' && NewStyles.noZoomInput]} secureTextEntry placeholderTextColor={colors.textMuted} placeholder={t('Confirm Password')} value={emailPasswordConfirmation} onChangeText={setEmailPasswordConfirmation} /> : null}
+                                        {error ? <Text style={NewStyles.text6}>{error}</Text> : null}
+                                        <Button title={emailMode === 'register' ? t('Sign Up') : t('Sign In')} loading={loading} onPress={handleEmailSubmit} />
+                                        <TransparentButton title={emailMode === 'register' ? t('Already have an account? Sign In') : t('Create a new account')} onPress={() => { setEmailMode(emailMode === 'register' ? 'login' : 'register'); setError(''); setEmailPassword(''); setEmailPasswordConfirmation(''); }} />
+                                    </>
+                                )}
+                            </View>
+                        ) : !code ?
                             <View style={styles.wrapper}>
                                 <Text style={NewStyles.text10}> {t('Please enter your phone number. A verification code will be sent to your phone number.')} </Text>
                                 <TextInput style={[NewStyles.textInput, { backgroundColor: themeColor3.bgColor(0.2) }, NewStyles.text, NewStyles.border10, Platform.OS==='web' && NewStyles.noZoomInput]} keyboardType='number-pad' placeholderTextColor={colors.textMuted} maxLength={11} placeholder={`${t('Phone Number')}`} value={phone} onChangeText={(text) => setPhone(text)} onTouchStart={() => { setError('') }} />
