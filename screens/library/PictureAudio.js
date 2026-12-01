@@ -284,6 +284,7 @@ const PictureAudio = ({ route }) => {
               downloadedTracks={downloadedTracks}
               initialLocalUri={initialLocalUri}
               initialSourceType={initialSourceType}
+              artworkUri={imageData?.[0]?.file_path ? `${dlUrl}/${imageData[0].file_path}` : undefined}
             />
 
           ) : (
