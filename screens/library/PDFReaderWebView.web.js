@@ -15,6 +15,7 @@ import { themeColor0, themeColor4, themeColor5 } from '../../theme/Color';
 import PdfReaderHeader from './pdfReaderWebView/components/PdfReaderHeader';
 import PdfModals from './pdfReaderWebView/components/PdfModals';
 import { makePdfReaderStyles } from './pdfReaderWebView/styles';
+import { useSubscriptionContentView } from '../../services/useSubscriptionContentView';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
@@ -580,6 +581,7 @@ const buildViewerHtml = (sourceUrl, initialScale) => {
 export default function PDFReaderWebView({ route }) {
   const params = route?.params;
   const userToken = useSelector((state) => state.auth?.token);
+  useSubscriptionContentView(params?.id, userToken);
   const { i18n, t } = useTranslation();
   const lang = i18n.resolvedLanguage ?? i18n.language ?? 'en';
   const NewStyles = useNewStyles(lang);

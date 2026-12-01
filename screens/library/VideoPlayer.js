@@ -25,6 +25,7 @@ import axios from 'axios'
 import { useQuery } from '@tanstack/react-query'
 import LibraryFileLoadError from '../../components/LibraryFileLoadError'
 import * as FileSystem from 'expo-file-system/legacy'
+import { useSubscriptionContentView } from '../../services/useSubscriptionContentView';
 
 const VideoPlayer = ({ route, navigation }) => {
 
@@ -33,6 +34,7 @@ const VideoPlayer = ({ route, navigation }) => {
 
   const user = useSelector(s => s.user?.data)
   const token = useSelector(s => s.auth?.token)
+  useSubscriptionContentView(file?.id, token);
 
   const lang = i18n.resolvedLanguage ?? i18n.language ?? 'en'
   const NewStyles = useMemo(() => makeStyles(lang), [lang])
