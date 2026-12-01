@@ -38,7 +38,7 @@ import {
     likePodcast,
     unlikePodcast,
 } from '../../services/radioApi';
-import { useGlobalAudio } from '../../providers/GlobalAudioProvider';
+import { useGlobalAudio, usePodcastPlayCount } from '../../providers/GlobalAudioProvider';
 import { imageUriDl, mainUri } from '../../services/URL';
 
 const IS_WEB = Platform.OS === 'web';
@@ -299,6 +299,8 @@ const PodcastDetails = ({
                 ...currentPodcast,
             }
             : podcast;
+
+    const playCount = usePodcastPlayCount(currentData?.id, currentData?.play_count);
 
     const previousPodcastId = resolveAdjacentPodcastId(
         podcast,
@@ -1092,8 +1094,7 @@ const PodcastDetails = ({
 
                             <Text style={NewStyles.text3}>
                                 {formatNumber(
-                                    currentData
-                                        ?.play_count,
+                                    playCount,
                                     lang,
                                 )}
                             </Text>
