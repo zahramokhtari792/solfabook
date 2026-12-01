@@ -6,12 +6,14 @@ import axios from 'axios';
 import { useSelector } from 'react-redux';
 import { useAppTheme } from '../../context/ThemeProvider';
 import { uri } from '../../services/URL';
+import { useGlobalAudio } from '../../providers/GlobalAudioProvider';
 
 const contentTypeLabel = { audio: 'صوت', video: 'ویدئو', pdf: 'PDF', image: 'تصویر' };
 const EXPIRY_CHECK_MS = 15000;
 
 export default function OnlineSubscriptionContent({ route, navigation }) {
   const { colors } = useAppTheme();
+  const { pausePlayback } = useGlobalAudio();
   const token = useSelector(state => state.auth?.token);
   const fileId = route.params?.id;
   const [manifest, setManifest] = useState(null);
@@ -19,6 +21,10 @@ export default function OnlineSubscriptionContent({ route, navigation }) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const headers = useMemo(() => ({ Authorization: `Bearer ${token}`, Accept: 'application/json' }), [token]);
+
+  useEffect(() => {
+    if (active && active.type !== 'image') pausePlayback();
+  }, [active?.id, active?.type, pausePlayback]);
 
   const refresh = useCallback(async () => {
     if (!token || !fileId) return;
