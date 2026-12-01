@@ -628,8 +628,8 @@ export default function AudioPlayer({
                         />
                     </TouchableOpacity>
                 )}
-                {!isLoaded && !loadingErr && <ActivityIndicator size={'large'} color={controlColor} />}
-                {(!playing && !(!isLoaded && !loadingErr)) && (
+                {isActive && !isLoaded && !loadingErr && <ActivityIndicator size={'large'} color={controlColor} />}
+                {(!playing && !(isActive && !isLoaded && !loadingErr)) && (
                     <TouchableOpacity
                         onPress={() => {
                             // if (!checkIsRecording()) {
@@ -650,7 +650,7 @@ export default function AudioPlayer({
                     </TouchableOpacity>
                 )}
 
-                {(playing && !(!isLoaded && !loadingErr)) && (
+                {(playing && !(isActive && !isLoaded && !loadingErr)) && (
                     <TouchableOpacity onPress={pauseSound}>
                         {isBuffering ? (
                             <ActivityIndicator size={"large"} color={controlColor} />
