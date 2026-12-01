@@ -471,5 +471,13 @@
     "Pending email change cancelled.": "Pending email change cancelled.",
     "Cancel email change": "Cancel email change",
     "Verified sign-in email address cannot be changed.": "The verified email used to register cannot be changed.",
-    "Verified sign-in phone number cannot be changed.": "The verified phone number used to register cannot be changed."
+    "Verified sign-in phone number cannot be changed.": "The verified phone number used to register cannot be changed.",
+    "Enter your phone number to register or sign in with a one-time code.": "Enter your phone number to register or sign in with a one-time code.",
+    "Enter your email address to register or sign in with a one-time code.": "Enter your email address to register or sign in with a one-time code.",
+    "Please enter a valid email address.": "Please enter a valid email address.",
+    "A verification code has been sent to {{destination}}.": "A verification code has been sent to {{destination}}.",
+    "Back": "Back",
+    "phone": "phone",
+    "email": "email",
+    "Failed to send verification code.": "Failed to send verification code."
 }

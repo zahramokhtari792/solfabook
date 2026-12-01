@@ -31,11 +31,10 @@ export default function LoginModal() {
     const [loading, setLoading] = useState(false);
     const [loginWithPassword, setLoginWithPassword] = useState(false);
     const [authMethod, setAuthMethod] = useState('phone');
-    const [emailMode, setEmailMode] = useState('login');
     const [email, setEmail] = useState('');
     const [emailCode, setEmailCode] = useState(false);
+    const [emailPasswordLogin, setEmailPasswordLogin] = useState(false);
     const [emailPassword, setEmailPassword] = useState('');
-    const [emailPasswordConfirmation, setEmailPasswordConfirmation] = useState('');
     const [phone, setPhone] = useState('');
     const [value, setValue] = useState('');
     const [password, setPassword] = useState('');
@@ -54,7 +53,7 @@ export default function LoginModal() {
     // The OTP input is mounted only after the verification request succeeds.
     // Focus it after the modal has laid out so the keyboard is ready immediately.
     useEffect(() => {
-        if (!loginModal || !code || loginWithPassword) {
+        if (!loginModal || (!code && !emailCode) || loginWithPassword || emailPasswordLogin) {
             return undefined;
         }
 
@@ -63,7 +62,7 @@ export default function LoginModal() {
         }, 250);
 
         return () => clearTimeout(focusTimeout);
-    }, [loginModal, code, loginWithPassword, ref]);
+    }, [loginModal, code, emailCode, loginWithPassword, emailPasswordLogin, ref]);
 
 
     const completeAuthentication = async data => {
@@ -75,8 +74,8 @@ export default function LoginModal() {
         dispatch(fetchUser(userToken));
         setEmail('');
         setEmailCode(false);
+        setEmailPasswordLogin(false);
         setEmailPassword('');
-        setEmailPasswordConfirmation('');
         setValue('');
         setError('');
         hideModal();
@@ -89,42 +88,27 @@ export default function LoginModal() {
         return response.data;
     };
 
-    const handleEmailSubmit = async () => {
+    const sendEmailCode = async () => {
         const normalizedEmail = email.trim().toLowerCase();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-            setError(t('The email address you entered is not valid.'));
+            setError(t('Please enter a valid email address.'));
             return;
         }
-        if (!emailPassword) {
-            setError(t('Please enter your password.'));
-            return;
-        }
-        if (emailMode === 'register' && emailPassword.length < 8) {
-            setError(t('Password must be at least 8 characters.'));
-            return;
-        }
-        if (emailMode === 'register' && emailPassword !== emailPasswordConfirmation) {
-            setError(t('Password and repeat password do not match.'));
-            return;
-        }
+
         setLoading(true);
         setError('');
         try {
-            const result = await emailRequest(
-                emailMode === 'register' ? 'register' : 'login',
-                emailMode === 'register'
-                    ? { email: normalizedEmail, password: emailPassword, password_confirmation: emailPasswordConfirmation }
-                    : { email: normalizedEmail, password: emailPassword }
-            );
-            if (result?.requires_verification) {
-                setEmail(normalizedEmail);
-                setEmailCode(true);
-                setValue('');
-            } else {
-                await completeAuthentication(result);
-            }
+            await emailRequest('send-code', { email: normalizedEmail });
+            setEmail(normalizedEmail);
+            setEmailCode(true);
+            setEmailPasswordLogin(false);
+            setValue('');
         } catch (requestError) {
-            setError(requestError?.response?.data?.message || t('Unable to authenticate. Please try again.'));
+            setError(
+                requestError?.response?.data?.message ||
+                requestError?.response?.data?.errors?.email?.[0] ||
+                t('Failed to send verification code.')
+            );
         } finally {
             setLoading(false);
         }
@@ -138,7 +122,7 @@ export default function LoginModal() {
         setLoading(true);
         setError('');
         try {
-            const result = await emailRequest('verify', { email: email.trim().toLowerCase(), code: value });
+            const result = await emailRequest('verify-code', { email: email.trim().toLowerCase(), code: value });
             await completeAuthentication(result);
         } catch (requestError) {
             setValue('');
@@ -151,10 +135,37 @@ export default function LoginModal() {
     const resendEmailCode = async () => {
         setLoading(true);
         setError('');
+        setValue('');
         try {
-            await emailRequest('resend-code', { email: email.trim().toLowerCase() });
+            await emailRequest('send-code', { email: email.trim().toLowerCase() });
         } catch (requestError) {
-            setError(requestError?.response?.data?.message || t('Failed to send verification email.'));
+            setError(requestError?.response?.data?.message || t('Failed to send verification code.'));
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const emailPasswordVerification = async () => {
+        const normalizedEmail = email.trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+            setError(t('Please enter a valid email address.'));
+            return;
+        }
+        if (!emailPassword) {
+            setError(t('Please enter your password.'));
+            return;
+        }
+
+        setLoading(true);
+        setError('');
+        try {
+            const result = await emailRequest('login', {
+                email: normalizedEmail,
+                password: emailPassword,
+            });
+            await completeAuthentication(result);
+        } catch (requestError) {
+            setError(requestError?.response?.data?.message || t('The entered password is not correct!'));
         } finally {
             setLoading(false);
         }
@@ -283,6 +294,8 @@ export default function LoginModal() {
                                     setCode(false);
                                     setLoginWithPassword(false);
                                     setEmailCode(false);
+                                    setEmailPasswordLogin(false);
+                                    setEmailPassword('');
                                     setValue('');
                                 }}
                             >
@@ -300,6 +313,8 @@ export default function LoginModal() {
                                     setCode(false);
                                     setLoginWithPassword(false);
                                     setEmailCode(false);
+                                    setEmailPasswordLogin(false);
+                                    setEmailPassword('');
                                     setValue('');
                                 }}
                             >
@@ -363,10 +378,50 @@ export default function LoginModal() {
                                             <Text style={styles.secondaryActionText}>{t('Change Email Address')}</Text>
                                         </Pressable>
                                     </View>
-                                ) : (
+                                ) : emailPasswordLogin ? (
                                     <View style={styles.form}>
+                                        <Text style={[NewStyles.text10, styles.formDescription]}>
+                                            {t('Please enter your password.')}
+                                        </Text>
                                         <TextInput
                                             style={[styles.input, NewStyles.text, { textAlign: langIsRTL(lang) ? 'right' : 'left' }]}
+                                            secureTextEntry
+                                            autoCapitalize="none"
+                                            autoComplete="current-password"
+                                            textContentType="password"
+                                            maxLength={72}
+                                            placeholderTextColor={colors.textMuted}
+                                            placeholder={t('Password')}
+                                            value={emailPassword}
+                                            onChangeText={setEmailPassword}
+                                        />
+                                        {error ? <Text style={[NewStyles.text6, styles.errorText]}>{error}</Text> : null}
+                                        <Button
+                                            title={t('Sign In')}
+                                            loading={loading}
+                                            onPress={emailPasswordVerification}
+                                            customStyle={styles.primaryButton}
+                                        />
+                                        <View style={[styles.inlineActions, { flexDirection: langIsRTL(lang) ? 'row-reverse' : 'row' }]}>
+                                            <Pressable onPress={() => {
+                                                setEmailPasswordLogin(false);
+                                                setEmailPassword('');
+                                                setError('');
+                                            }}>
+                                                <Text style={styles.secondaryActionText}>{t('Back')}</Text>
+                                            </Pressable>
+                                            <Pressable onPress={sendEmailCode} disabled={loading}>
+                                                <Text style={styles.secondaryActionText}>{t('Login With Code')}</Text>
+                                            </Pressable>
+                                        </View>
+                                    </View>
+                                ) : (
+                                    <View style={styles.form}>
+                                        <Text style={[NewStyles.text10, styles.formDescription]}>
+                                            {t('Enter your email address to register or sign in with a one-time code.')}
+                                        </Text>
+                                        <TextInput
+                                            style={[styles.input, NewStyles.text, { textAlign: 'left' }]}
                                             keyboardType="email-address"
                                             autoCapitalize="none"
                                             autoCorrect={false}
@@ -375,53 +430,39 @@ export default function LoginModal() {
                                             placeholderTextColor={colors.textMuted}
                                             placeholder={t('Email Address')}
                                             value={email}
-                                            onChangeText={setEmail}
+                                            onChangeText={text => {
+                                                setEmail(text);
+                                                setError('');
+                                            }}
                                         />
-                                        <TextInput
-                                            style={[styles.input, NewStyles.text, { textAlign: langIsRTL(lang) ? 'right' : 'left' }]}
-                                            secureTextEntry
-                                            autoCapitalize="none"
-                                            autoComplete={emailMode === 'register' ? 'new-password' : 'current-password'}
-                                            textContentType={emailMode === 'register' ? 'newPassword' : 'password'}
-                                            placeholderTextColor={colors.textMuted}
-                                            placeholder={t('Password')}
-                                            value={emailPassword}
-                                            onChangeText={setEmailPassword}
-                                        />
-                                        {emailMode === 'register' ? (
-                                            <TextInput
-                                                style={[styles.input, NewStyles.text, { textAlign: langIsRTL(lang) ? 'right' : 'left' }]}
-                                                secureTextEntry
-                                                autoCapitalize="none"
-                                                autoComplete="new-password"
-                                                textContentType="newPassword"
-                                                placeholderTextColor={colors.textMuted}
-                                                placeholder={t('Confirm Password')}
-                                                value={emailPasswordConfirmation}
-                                                onChangeText={setEmailPasswordConfirmation}
-                                            />
-                                        ) : null}
+                                        <Text style={[NewStyles.text10, styles.termsText]}>
+                                            {t('Your submission indicates your agreement to our terms of service and privacy policy.')}
+                                        </Text>
+                                        <View style={[styles.termsLinks, { flexDirection: langIsRTL(lang) ? 'row-reverse' : 'row' }]}>
+                                            <TouchableOpacity onPress={() => Linking.openURL(mainUri + '/terms')}>
+                                                <Text style={[NewStyles.text10, styles.termsLink]}>{t('Terms & Conditions')}</Text>
+                                            </TouchableOpacity>
+                                            <Text style={NewStyles.text10}>{t('&')}</Text>
+                                            <TouchableOpacity onPress={() => Linking.openURL(mainUri + '/privacies')}>
+                                                <Text style={[NewStyles.text10, styles.termsLink]}>{t('privacy policy')}</Text>
+                                            </TouchableOpacity>
+                                        </View>
                                         {error ? <Text style={[NewStyles.text6, styles.errorText]}>{error}</Text> : null}
                                         <Button
-                                            title={emailMode === 'register' ? t('Sign Up') : t('Sign In')}
+                                            title={t('Send code')}
                                             loading={loading}
-                                            onPress={handleEmailSubmit}
+                                            onPress={sendEmailCode}
                                             customStyle={styles.primaryButton}
                                         />
                                         <Pressable
                                             style={styles.secondaryAction}
                                             onPress={() => {
-                                                setEmailMode(emailMode === 'register' ? 'login' : 'register');
-                                                setError('');
+                                                setEmailPasswordLogin(true);
                                                 setEmailPassword('');
-                                                setEmailPasswordConfirmation('');
+                                                setError('');
                                             }}
                                         >
-                                            <Text style={styles.secondaryActionText}>
-                                                {emailMode === 'register'
-                                                    ? t('Already have an account? Sign In')
-                                                    : t('Create a new account')}
-                                            </Text>
+                                            <Text style={styles.secondaryActionText}>{t('Login With Password')}</Text>
                                         </Pressable>
                                     </View>
                                 )

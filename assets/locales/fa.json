@@ -536,5 +536,13 @@
     "Pending email change cancelled.": "تغییر ایمیل در انتظار تأیید لغو شد.",
     "Cancel email change": "لغو تغییر ایمیل",
     "Verified sign-in email address cannot be changed.": "ایمیل تأییدشده‌ای که با آن ثبت‌نام کرده‌اید قابل تغییر نیست.",
-    "Verified sign-in phone number cannot be changed.": "شماره موبایل تأییدشده‌ای که با آن ثبت‌نام کرده‌اید قابل تغییر نیست."
+    "Verified sign-in phone number cannot be changed.": "شماره موبایل تأییدشده‌ای که با آن ثبت‌نام کرده‌اید قابل تغییر نیست.",
+    "Enter your phone number to register or sign in with a one-time code.": "شماره موبایل خود را برای ثبت‌نام یا ورود با کد یک‌بارمصرف وارد کنید.",
+    "Enter your email address to register or sign in with a one-time code.": "ایمیل خود را برای ثبت‌نام یا ورود با کد یک‌بارمصرف وارد کنید.",
+    "Please enter a valid email address.": "لطفاً یک آدرس ایمیل معتبر وارد کنید.",
+    "A verification code has been sent to {{destination}}.": "کد تأیید به {{destination}} ارسال شده است.",
+    "Back": "بازگشت",
+    "phone": "شماره موبایل",
+    "email": "ایمیل",
+    "Failed to send verification code.": "ارسال کد تأیید ناموفق بود."
 }
