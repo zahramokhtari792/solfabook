@@ -113,6 +113,25 @@ export default function Profile() {
         }
     };
 
+    const cancelEmailChange = async () => {
+        setEmailChangeLoading(true);
+        try {
+            await axios.post(
+                `${uri}/profile/email/cancel-change`,
+                {},
+                { headers: { Accept: 'application/json', Authorization: `Bearer ${userToken}` } }
+            );
+            setPendingEmail('');
+            setEmailCode('');
+            dispatch(fetchUser(userToken));
+            showToastOrAlert(t('Pending email change cancelled.'));
+        } catch (error) {
+            showToastOrAlert(error.response?.data?.message || t('An unexpected error occurred!'));
+        } finally {
+            setEmailChangeLoading(false);
+        }
+    };
+
     const resendEmailChangeCode = async () => {
         setEmailChangeLoading(true);
         try {
@@ -288,6 +307,9 @@ export default function Profile() {
                             <Button title={t('Verify email')} loading={emailChangeLoading} onPress={verifyEmailChange} />
                             <Pressable onPress={resendEmailChangeCode} disabled={emailChangeLoading}>
                                 <Text style={[NewStyles.text10, { textAlign: 'center' }]}>{t('Resend Code')}</Text>
+                            </Pressable>
+                            <Pressable onPress={cancelEmailChange} disabled={emailChangeLoading}>
+                                <Text style={[NewStyles.text10, { textAlign: 'center' }]}>{t('Cancel email change')}</Text>
                             </Pressable>
                         </View>
                     ) : (
