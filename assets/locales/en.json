@@ -447,5 +447,12 @@
     "radioEpisodeCount_one": "{{formattedCount}} episode",
     "radioEpisodeCount_other": "{{formattedCount}} episodes",
     "radioPodcastCount_one": "{{formattedCount}} podcast",
-    "radioPodcastCount_other": "{{formattedCount}} podcasts"
+    "radioPodcastCount_other": "{{formattedCount}} podcasts",
+    "A verification code has been sent to {{email}}.": "A verification code has been sent to {{email}}.",
+    "Verify email": "Verify email",
+    "Already have an account? Sign In": "Already have an account? Sign in",
+    "Create a new account": "Create an account",
+    "Password must be at least 8 characters.": "Password must be at least 8 characters.",
+    "Unable to authenticate. Please try again.": "Unable to authenticate. Please try again.",
+    "Failed to send verification email.": "Failed to send the verification email."
 }
