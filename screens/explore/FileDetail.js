@@ -548,6 +548,7 @@ const FileDetail = ({ route, navigation }) => {
                                             <View>
                                                 {data?.discounted_price && <Text style={[NewStyles.discountText, NewStyles.text4, { fontSize: 12 }]}>{formatPrice(data?.price)}</Text>}
                                                 <Text style={NewStyles.text4}>{formatPrice(finalPrice)}</Text>
+                                                {Number(data?.usdt_price) > 0 && <Text style={[NewStyles.text4, { fontSize: 12, marginTop: 3 }]}>{Number(data.usdt_price).toFixed(2)} USDT</Text>}
                                             </View>
                                             <Text style={NewStyles.text4}>{t('currency unit')}</Text>
                                         </View>
