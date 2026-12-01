@@ -515,8 +515,9 @@ export const GlobalAudioProvider = ({ children }) => {
                         audioOnly
                         paused={!playbackStatus.playing}
                         rate={playbackStatus.rate}
-                        playInBackground={!!currentMedia}
-                        playWhenInactive={!!currentMedia}
+                        playInBackground={currentMedia?.type === 'podcast'}
+                        playWhenInactive={currentMedia?.type === 'podcast'}
+                        showNotificationControls={currentMedia?.type === 'podcast'}
                         ignoreSilentSwitch="ignore"
                         progressUpdateInterval={250}
                         onLoad={handleLoad}
