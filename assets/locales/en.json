@@ -454,5 +454,18 @@
     "Create a new account": "Create an account",
     "Password must be at least 8 characters.": "Password must be at least 8 characters.",
     "Unable to authenticate. Please try again.": "Unable to authenticate. Please try again.",
-    "Failed to send verification email.": "Failed to send the verification email."
+    "Failed to send verification email.": "Failed to send the verification email.",
+    "Verified email address": "Email address verified",
+    "Email address not verified": "Email address is not verified",
+    "Email is optional for phone accounts.": "Adding an email is optional for phone accounts.",
+    "Verify new email address: {{email}}": "Verify the new email address: {{email}}",
+    "Six-digit verification code": "Six-digit verification code",
+    "Change Email": "Change email",
+    "Remove Email": "Remove email",
+    "Email address removed.": "Email address removed.",
+    "A verification code has been sent to the new email address.": "A verification code has been sent to the new email address.",
+    "This email address is already verified.": "This email address is already verified.",
+    "Your email address has been verified.": "Your email address has been verified.",
+    "The verification code is invalid or has expired.": "The verification code is invalid or has expired.",
+    "You are signed in with your email address.": "You are signed in with your email address."
 }
