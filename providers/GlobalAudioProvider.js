@@ -510,7 +510,14 @@ export const GlobalAudioProvider = ({ children }) => {
                     <Video
                         key={engineKey}
                         ref={engineRef}
-                        source={source}
+                        source={{
+                            ...source,
+                            metadata: currentMedia?.type === 'podcast' ? {
+                                title: currentPodcast?.title || currentMedia?.title || 'Solfacast',
+                                artist: currentPodcast?.presenter?.name || currentPodcast?.author?.name || 'Solfacast',
+                                imageUri: resolveDlUrl(currentPodcast?.image_url) || undefined,
+                            } : undefined,
+                        }}
                         style={styles.engine}
                         audioOnly
                         paused={!playbackStatus.playing}
