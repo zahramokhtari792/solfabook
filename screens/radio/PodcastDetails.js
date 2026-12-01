@@ -928,7 +928,7 @@ const PodcastDetails = ({
                             <Ionicons name={podcast?.user_state?.is_liked ? 'heart' : 'heart-outline'} size={22} color={colors.primary} />
                         )}
                     </TouchableOpacity>
-                    <TouchableOpacity
+                    {/* <TouchableOpacity
                         style={[
                             style.headerButton,
                             NewStyles.center,
@@ -941,7 +941,7 @@ const PodcastDetails = ({
                             size={22}
                             color={colors.primary}
                         />
-                    </TouchableOpacity>
+                    </TouchableOpacity> */}
                 </View>
 
 
