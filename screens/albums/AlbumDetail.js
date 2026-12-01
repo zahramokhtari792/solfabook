@@ -32,6 +32,7 @@ import { fetchUser } from '../../slices/userSlice';
 import { CaptureProtection } from '../../helpers/CaptureProtection';
 import { shareContent } from '../../helpers/ShareHelper';
 import { queryClient } from '../../lib/queryClient';
+import { useCryptoCheckout } from '../../hooks/useCryptoCheckout';
 
 const AlbumDetail = ({ route, navigation }) => {
     const params = route?.params;
@@ -77,6 +78,11 @@ const AlbumDetail = ({ route, navigation }) => {
     const { showModal } = useLoginModal();
     const [comments, setComments] = useState([])
     const [myComment, setMyComments] = useState()
+    const { payWithCrypto } = useCryptoCheckout(userToken, () => {
+        dispatch(fetchUser(userToken));
+        queryClient.invalidateQueries({ queryKey: ['my-albums'] });
+        navigation.navigate('MainLayout', { screen: 'MyLibrary', params: { screen: 'MyAlbum' } });
+    });
 
     useEffect(() => {
         CaptureProtection.prevent();
@@ -569,6 +575,7 @@ const AlbumDetail = ({ route, navigation }) => {
                                                                 ((addLoader && fileGalleryId == item?.id)) ? <ActivityIndicator size="small" color={themeColor0.bgColor(1)} /> :
                                                                     item?.in_cart == 0 ? <View>
                                                                         <Text style={[NewStyles.text, { color: themeMode === 'dark' ? colors.text : colors.primaryText }]}>{formatPrice(item?.discounted_price || item?.price)} {t("currency unit")}</Text>
+                                                            {Number(item?.usdt_price) > 0 && <Text style={[NewStyles.text3, { marginTop: 3 }]}>{Number(item.usdt_price).toFixed(2)} USDT</Text>}
                                                                         {item?.discounted_price && <Text style={[NewStyles.text3, { textDecorationStyle: 'solid', textDecorationLine: 'line-through', fontSize: 12, textAlign: 'center' }]}>{formatPrice(item?.price)} {t("currency unit")}</Text>}
                                                                     </View> :
                                                                         <Ionicons
@@ -729,7 +736,7 @@ const AlbumDetail = ({ route, navigation }) => {
                 <ConfirmationModal confirmationModal={deleteModal} setConfirmationModal={setDeleteModal} title={t('Delete comment')} action={deleteComment} message={t('Are you sure you want to delete your comment?')} />
             </View>
             <View>
-                <PaymentModal modal={paymodal} setModal={setPayModal} wallet={walletPayment} payment={gateWayPayment} />
+                <PaymentModal modal={paymodal} setModal={setPayModal} wallet={walletPayment} payment={gateWayPayment} crypto={() => { setPayModal(false); payWithCrypto(fileId); }} />
             </View>
             <View>
                 <AlertModal visible={visible}
