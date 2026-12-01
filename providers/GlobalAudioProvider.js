@@ -25,6 +25,20 @@ const INITIAL_STATUS = {
     rate: 1,
 };
 
+function reconcilePodcastPlayback(current, event) {
+    if (typeof event?.isPlaying !== 'boolean') return current;
+    // A temporary buffering/seek transition is not a user pause.
+    if (!event.isPlaying && (!current.isLoaded || current.isBuffering || event.isSeeking)) {
+        return current;
+    }
+    if (current.playing === event.isPlaying) return current;
+    return {
+        ...current,
+        playing: event.isPlaying,
+        didJustFinish: event.isPlaying ? false : current.didJustFinish,
+    };
+}
+
 const makeClientUuid = () => {
     const random = () => Math.floor(Math.random() * 0x10000).toString(16).padStart(4, '0');
     return random() + random() + '-' + random() + '-' + random() + '-' + random() + '-' + random() + random() + random();
@@ -441,6 +455,13 @@ export const GlobalAudioProvider = ({ children }) => {
         }));
     }, [notifyOwnerInactive]);
 
+    // Native media-session commands (lock screen, notification and headset)
+    // can change playback without going through togglePlayback().
+    const handlePodcastPlaybackStateChanged = useCallback((event, eventSource) => {
+        if (currentMediaRef.current?.type !== 'podcast' || sourceRef.current !== eventSource) return;
+        setPlaybackStatus(current => reconcilePodcastPlayback(current, event));
+    }, []);
+
     const handleBuffer = useCallback(buffer => {
         setPlaybackStatus(current => ({
             ...current,
@@ -564,6 +585,9 @@ export const GlobalAudioProvider = ({ children }) => {
                         progressUpdateInterval={250}
                         onLoad={handleLoad}
                         onProgress={handleProgress}
+                        onPlaybackStateChanged={currentMedia?.type === 'podcast'
+                            ? event => handlePodcastPlaybackStateChanged(event, source)
+                            : undefined}
                         onBuffer={handleBuffer}
                         onEnd={handleEnd}
                         onError={handleError}
