@@ -12,6 +12,7 @@ import { useAppTheme } from '../context/ThemeProvider';
 import { useLoginModal } from '../context/LoginProvider';
 import { mainUri, uri } from '../services/URL';
 import { formatDateTime } from '../helpers/Common';
+import { useGlobalAudio } from '../providers/GlobalAudioProvider';
 
 export default function RewardedAdPanel({ onRewardGranted }) {
     const { colors } = useAppTheme();
@@ -20,9 +21,14 @@ export default function RewardedAdPanel({ onRewardGranted }) {
     const fontFamily = langIsRTL(i18n.resolvedLanguage || i18n.language || 'en') ? 'VazirBold' : 'VazirThin';
     const { showModal } = useLoginModal();
     const token = useSelector(state => state.auth?.token);
+    const { pausePlayback } = useGlobalAudio();
     const [status, setStatus] = useState(null);
     const statusRequestId = useRef(0);
     const [session, setSession] = useState(null);
+
+    useEffect(() => {
+        if (session) pausePlayback();
+    }, [session?.id, pausePlayback]);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState('');
     const lastHeartbeatPosition = useRef(-10);
