@@ -532,5 +532,7 @@
     "This email address is already verified.": "این آدرس ایمیل از قبل تأیید شده است.",
     "Your email address has been verified.": "آدرس ایمیل شما تأیید شد.",
     "The verification code is invalid or has expired.": "کد تأیید نامعتبر است یا اعتبار آن به پایان رسیده است.",
-    "You are signed in with your email address.": "شما با آدرس ایمیل وارد شده‌اید."
+    "You are signed in with your email address.": "شما با آدرس ایمیل وارد شده‌اید.",
+    "Pending email change cancelled.": "تغییر ایمیل در انتظار تأیید لغو شد.",
+    "Cancel email change": "لغو تغییر ایمیل"
 }
