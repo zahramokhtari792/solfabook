@@ -5,8 +5,9 @@ import React, {
     useMemo,
     useRef,
     useState,
+    useEffect,
 } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 import Video from 'react-native-video';
 import { resolveDlUrl } from '../services/URL';
 import { registerPodcastPlay } from '../services/radioApi';
@@ -59,6 +60,29 @@ export const GlobalAudioProvider = ({ children }) => {
         if (!ownerId) return;
         ownerCallbacksRef.current.get(ownerId)?.();
     }, []);
+
+    // Purchased/library audio is foreground-only. Podcasts are the only
+    // audio source allowed to continue when the app moves to the background.
+    useEffect(() => {
+        const subscription = AppState.addEventListener('change', nextAppState => {
+            if (nextAppState !== 'background') return;
+
+            const media = currentMediaRef.current;
+            if (media?.type !== 'library') return;
+
+            setPlaybackStatus(current => {
+                if (!current.playing) return current;
+                return {
+                    ...current,
+                    playing: false,
+                    isBuffering: false,
+                };
+            });
+            notifyOwnerInactive(media.ownerId);
+        });
+
+        return () => subscription.remove();
+    }, [notifyOwnerInactive]);
 
     const notifyLibraryOwners = useCallback(exceptOwnerId => {
         ownerCallbacksRef.current.forEach((callback, ownerId) => {
@@ -533,9 +557,9 @@ export const GlobalAudioProvider = ({ children }) => {
                         audioOnly
                         paused={!playbackStatus.playing}
                         rate={playbackStatus.rate}
-                        playInBackground={!!(currentMedia && source?.uri)}
-                        playWhenInactive={!!(currentMedia && source?.uri)}
-                        showNotificationControls={!!(currentMedia && source?.uri)}
+                        playInBackground={currentMedia?.type === 'podcast'}
+                        playWhenInactive={currentMedia?.type === 'podcast'}
+                        showNotificationControls={currentMedia?.type === 'podcast'}
                         ignoreSilentSwitch="ignore"
                         progressUpdateInterval={250}
                         onLoad={handleLoad}
