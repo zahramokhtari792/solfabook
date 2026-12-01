@@ -21,7 +21,7 @@ const InstrumentDetail = ({ route }) => {
             <ScrollView showsVerticalScrollIndicator={false}>
                 <InstrumentMediaGallery instrument={data} onVideoPlay={() => setPlaying(false)} />
                 <View style={{ padding: '5%' }}>
-                    <AudioPlayer audio={[{ 'file_path': data?.file_path }]} index={index} setIndex={setIndex} playing={playing} setPlaying={setPlaying} />
+                    <AudioPlayer audio={[{ 'file_path': data?.file_path, title: data?.title }]} index={index} setIndex={setIndex} playing={playing} setPlaying={setPlaying} />
                     <Text style={isDark ? NewStyles.title10 : NewStyles.title}>{data?.title}</Text>
                     <Text style={[NewStyles.text10, { marginVertical: 10, lineHeight: 24 }]}>{data?.description}</Text>
                 </View>
