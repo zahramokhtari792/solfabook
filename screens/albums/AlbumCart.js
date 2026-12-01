@@ -212,8 +212,8 @@ const AlbumCart = () => {
                             }}
                         />
                     </View>}
-                    {cryptoEnabled && <View style={{ flex: 1 }}>
-                        <Button title={t('Pay directly with crypto')} disabled={!allTracksHaveUsdtPrice} onPress={() => payWithCrypto({ album_cart: true })} />
+                    {cryptoEnabled && allTracksHaveUsdtPrice && <View style={{ flex: 1 }}>
+                        <Button title={t('Pay directly with crypto')} onPress={() => payWithCrypto({ album_cart: true })} />
                     </View>}
                 </View>
             </View>}
