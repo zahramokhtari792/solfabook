@@ -378,6 +378,7 @@ const MusicPlayer = ({ route, navigation }) => {
                 downloadedTracks={downloadedTracks}
                 initialLocalUri={initialLocalUri}
                 initialSourceType={initialSourceType}
+                artworkUri={coverUri}
               />
             )
             : (
