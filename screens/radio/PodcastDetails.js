@@ -1296,6 +1296,7 @@ const PodcastDetails = ({
                         onSlidingComplete={
                             handleSlidingComplete
                         }
+                        inverted={langIsRTL(lang)}
                     />
                 </View>
 
