@@ -467,5 +467,7 @@
     "This email address is already verified.": "This email address is already verified.",
     "Your email address has been verified.": "Your email address has been verified.",
     "The verification code is invalid or has expired.": "The verification code is invalid or has expired.",
-    "You are signed in with your email address.": "You are signed in with your email address."
+    "You are signed in with your email address.": "You are signed in with your email address.",
+    "Pending email change cancelled.": "Pending email change cancelled.",
+    "Cancel email change": "Cancel email change"
 }
