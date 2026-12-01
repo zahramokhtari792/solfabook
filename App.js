@@ -210,7 +210,7 @@ export default function App() {
                             <Stack.Screen name='MainLayout' component={MainLayout} options={{ headerShown: false, gestureEnabled: false, headerShadowVisible: false }} />
                             <Stack.Screen name='PodCategory' component={PodCategory} options={{ header: () => { return (<BackHeader />) } }} />
                             <Stack.Screen name='Podcasts' component={Podcasts} options={{ header: () => { return (<BackHeader />) } }} />
-                            <Stack.Screen name='PodcastDetails' component={PodcastDetails} options={{ headerShown: false }} />
+                            <Stack.Screen name='PodcastDetails' component={PodcastDetails} getId={({ params }) => { const id = params?.podcastId ?? params?.podcast?.id; return id == null ? undefined : String(id); }} options={{ headerShown: false }} />
                             <Stack.Screen name='FavoritePodcasts' component={FavoritePodcasts} options={{ header: () => { return (<BackHeader />) } }} />
                             <Stack.Screen name='Categories' component={Categories} options={{ header: () => { return (<BackHeader />) } }} />
                             <Stack.Screen name='Language' component={Language} options={{ header: () => { return (<BackHeader />) } }} />

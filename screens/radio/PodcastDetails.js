@@ -28,6 +28,7 @@ import { useAppTheme } from '../../context/ThemeProvider';
 import { useLoginModal } from '../../context/LoginProvider';
 import {
     deviceWidth,
+    langIsRTL,
     useNewStyles,
 } from '../../styles/NewStyles';
 import Loader from '../../components/Loader';
@@ -38,7 +39,7 @@ import {
     likePodcast,
     unlikePodcast,
 } from '../../services/radioApi';
-import { useGlobalAudio } from '../../providers/GlobalAudioProvider';
+import { useGlobalAudio, usePodcastPlayCount } from '../../providers/GlobalAudioProvider';
 import { imageUriDl, mainUri } from '../../services/URL';
 
 const IS_WEB = Platform.OS === 'web';
@@ -128,6 +129,7 @@ const PodcastDetails = ({
 
     const {
         currentPodcast,
+        currentMedia,
         paused,
         buffering,
         loaded,
@@ -140,6 +142,11 @@ const PodcastDetails = ({
         isCurrentPodcast,
         updateCurrentPodcast,
     } = useGlobalAudio();
+
+    // Keep the latest playback snapshot without making fetchDetails depend on
+    // every playback-state update.
+    const playbackSnapshotRef = useRef(null);
+    playbackSnapshotRef.current = { currentPodcast, currentMedia, paused };
 
     const prepareSliderForPodcastTransition = useCallback(
         targetPodcastId => {
@@ -300,6 +307,8 @@ const PodcastDetails = ({
             }
             : podcast;
 
+    const playCount = usePodcastPlayCount(currentData?.id, currentData?.play_count);
+
     const previousPodcastId = resolveAdjacentPodcastId(
         podcast,
         'previous',
@@ -311,7 +320,7 @@ const PodcastDetails = ({
     );
 
     const fetchDetails = useCallback(
-        async ({ isRefresh = false } = {}) => {
+        async ({ isRefresh = false, autoPlay = false } = {}) => {
             if (!podcastId) {
                 setLoading(false);
                 setError(
@@ -347,6 +356,17 @@ const PodcastDetails = ({
                 }
 
                 setPodcast(result);
+
+                const activePlayback = playbackSnapshotRef.current;
+                if (
+                    autoPlay &&
+                    activePlayback?.currentMedia?.type === 'podcast' &&
+                    !activePlayback.paused &&
+                    activePlayback.currentPodcast?.id != null &&
+                    String(activePlayback.currentPodcast.id) !== String(result?.id)
+                ) {
+                    playPodcast(result);
+                }
 
                 updateCurrentPodcast(
                     previousPodcast =>
@@ -388,9 +408,12 @@ const PodcastDetails = ({
             podcastId,
             token,
             updateCurrentPodcast,
+            playPodcast,
             t,
         ],
     );
+
+    const autoPlayRequestId = route?.params?.autoPlayRequestId;
 
     useEffect(() => {
         isMounted.current = true;
@@ -402,14 +425,14 @@ const PodcastDetails = ({
         if (shouldSkipFetch) {
             skipNextDetailsFetchRef.current = null;
         } else {
-            fetchDetails();
+            fetchDetails({ autoPlay: autoPlayRequestId != null });
         }
 
         return () => {
             isMounted.current = false;
             detailsControllerRef.current?.abort();
         };
-    }, [fetchDetails, podcastId]);
+    }, [autoPlayRequestId, fetchDetails, podcastId]);
 
     useEffect(() => () => {
         adjacentControllerRef.current?.abort();
@@ -956,7 +979,7 @@ const PodcastDetails = ({
                     }
                 >
                     <Ionicons
-                        name="chevron-back"
+                        name={langIsRTL(lang) ? "chevron-back" : "chevron-forward"}
                         size={22}
                         color={colors.primary}
                     />
@@ -1092,8 +1115,7 @@ const PodcastDetails = ({
 
                             <Text style={NewStyles.text3}>
                                 {formatNumber(
-                                    currentData
-                                        ?.play_count,
+                                    playCount,
                                     lang,
                                 )}
                             </Text>
@@ -1165,25 +1187,25 @@ const PodcastDetails = ({
                                 NewStyles.border100,
                             ]}
                             onPress={() =>
-                                handleAdjacentPodcast('next')
+                                handleAdjacentPodcast('previous')
                             }
                             disabled={
-                                !nextPodcastId ||
+                                !previousPodcastId ||
                                 Boolean(switchingPodcastDirection)
                             }
-                            accessibilityLabel={t('Next podcast')}
+                            accessibilityLabel={t('Previous podcast')}
                         >
-                            {switchingPodcastDirection === 'next' ? (
+                            {switchingPodcastDirection === 'previous' ? (
                                 <ActivityIndicator
                                     size="small"
                                     color={colors.primary}
                                 />
                             ) : (
                                 <Ionicons
-                                    name="play-skip-forward"
+                                    name={langIsRTL(lang) ? "play-skip-forward" : "play-skip-back"}
                                     size={21}
                                     color={
-                                        nextPodcastId &&
+                                        previousPodcastId &&
                                             !switchingPodcastDirection
                                             ? colors.primary
                                             : colors.textMuted
@@ -1220,7 +1242,6 @@ const PodcastDetails = ({
                                 />
                             )}
                         </TouchableOpacity>
-
                         <TouchableOpacity
                             style={[
                                 style.sideControl,
@@ -1228,25 +1249,25 @@ const PodcastDetails = ({
                                 NewStyles.border100,
                             ]}
                             onPress={() =>
-                                handleAdjacentPodcast('previous')
+                                handleAdjacentPodcast('next')
                             }
                             disabled={
-                                !previousPodcastId ||
+                                !nextPodcastId ||
                                 Boolean(switchingPodcastDirection)
                             }
-                            accessibilityLabel={t('Previous podcast')}
+                            accessibilityLabel={t('Next podcast')}
                         >
-                            {switchingPodcastDirection === 'previous' ? (
+                            {switchingPodcastDirection === 'next' ? (
                                 <ActivityIndicator
                                     size="small"
                                     color={colors.primary}
                                 />
                             ) : (
                                 <Ionicons
-                                    name="play-skip-back"
+                                    name={langIsRTL(lang) ? "play-skip-back" : "play-skip-forward"}
                                     size={21}
                                     color={
-                                        previousPodcastId &&
+                                        nextPodcastId &&
                                             !switchingPodcastDirection
                                             ? colors.primary
                                             : colors.textMuted
@@ -1254,6 +1275,7 @@ const PodcastDetails = ({
                                 />
                             )}
                         </TouchableOpacity>
+
                     </View>
 
                     <View

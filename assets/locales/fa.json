@@ -508,5 +508,9 @@
     "Unable to load favorite podcasts": "دریافت پادکست‌های موردعلاقه با خطا مواجه شد.",
     "No favorite podcasts yet": "هنوز پادکست موردعلاقه‌ای ندارید",
     "Tap the heart icon on a podcast to add it to your favorites.": "برای افزودن پادکست به این فهرست، آیکن قلب در صفحه جزئیات آن را لمس کنید.",
-    "Favorite podcasts": "پادکست‌های موردعلاقه"
+    "Favorite podcasts": "پادکست‌های موردعلاقه",
+    "radioEpisodeCount_one": "{{formattedCount}} قسمت",
+    "radioEpisodeCount_other": "{{formattedCount}} قسمت",
+    "radioPodcastCount_one": "{{formattedCount}} پادکست",
+    "radioPodcastCount_other": "{{formattedCount}} پادکست"
 }
