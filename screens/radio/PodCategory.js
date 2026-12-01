@@ -192,6 +192,7 @@ const PodCategory = ({ navigation }) => {
         navigation.navigate('PodcastDetails', {
             podcastId: podcast?.id,
             podcast,
+            autoPlayRequestId: Date.now(),
         });
     }, [navigation]);
 
