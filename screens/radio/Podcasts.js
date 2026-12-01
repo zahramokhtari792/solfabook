@@ -92,7 +92,7 @@ const Podcasts = ({ navigation, route }) => {
                     <Text style={[NewStyles.title10, styles.title]} numberOfLines={3}>{title}</Text>
                     <View style={[NewStyles.row, styles.meta]}>
                         <Ionicons name="headset-outline" size={16} color={colors.textSecondary} />
-                        <Text style={NewStyles.text3}>{(categoryCount || items.length).toLocaleString(lang)} {t('Episodes')}</Text>
+                        <Text style={NewStyles.text3}>{t('radioEpisodeCount', { count: categoryCount || items.length, formattedCount: (categoryCount || items.length).toLocaleString(lang) })}</Text>
                     </View>
                 </View>
             </View>
