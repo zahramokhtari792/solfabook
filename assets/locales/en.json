@@ -469,5 +469,7 @@
     "The verification code is invalid or has expired.": "The verification code is invalid or has expired.",
     "You are signed in with your email address.": "You are signed in with your email address.",
     "Pending email change cancelled.": "Pending email change cancelled.",
-    "Cancel email change": "Cancel email change"
+    "Cancel email change": "Cancel email change",
+    "Verified sign-in email address cannot be changed.": "The verified email used to register cannot be changed.",
+    "Verified sign-in phone number cannot be changed.": "The verified phone number used to register cannot be changed."
 }
