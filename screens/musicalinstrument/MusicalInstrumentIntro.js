@@ -11,6 +11,7 @@ import Button from '../../components/Button'
 import { useTranslation } from 'react-i18next'
 import Video from 'react-native-video'
 import { imageUri } from '../../services/URL'
+import { useGlobalAudio } from '../../providers/GlobalAudioProvider'
 
 const MusicalInstrumentIntro = ({ navigation, route }) => {
     const videoPath = route?.params?.introVideoPath;
@@ -24,6 +25,7 @@ const MusicalInstrumentIntro = ({ navigation, route }) => {
     const lang = i18n.resolvedLanguage ?? i18n.language ?? 'en';
     const NewStyles = useNewStyles(lang);
     const { colors, isDark } = useAppTheme();
+    const { pausePlayback } = useGlobalAudio();
     const allIntro = () => {
         axios.get(`${uri}/allIntro?lang=${lang}`)
             .then((res) => {
@@ -39,6 +41,10 @@ const MusicalInstrumentIntro = ({ navigation, route }) => {
     useEffect(() => {
         allIntro()
     }, [])
+
+    useEffect(() => {
+        if (showIntroVideo && introVideoUrl) pausePlayback();
+    }, [introVideoUrl, pausePlayback, showIntroVideo])
     // Autoplay without user controls; on completion or playback error, show the introduction.
     if (showIntroVideo && introVideoUrl) {
         return (
