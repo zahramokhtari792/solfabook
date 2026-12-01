@@ -479,5 +479,6 @@
     "Back": "Back",
     "phone": "phone",
     "email": "email",
-    "Failed to send verification code.": "Failed to send verification code."
+    "Failed to send verification code.": "Failed to send verification code.",
+    "USDT total": "USDT total"
 }
