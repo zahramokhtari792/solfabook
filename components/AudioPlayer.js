@@ -3,7 +3,6 @@ import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView, Platform }
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import Slider from '@react-native-community/slider';
 import { Ionicons } from '@expo/vector-icons';
-import Video from 'react-native-video';
 import * as FileSystem from 'expo-file-system/legacy';
 
 import { useNewStyles } from '../styles/NewStyles';
@@ -14,20 +13,7 @@ import PlayForwardIcon from '../assets/svg/PlayForwardIcon';
 import { dlUrl } from '../services/URL';
 import { useTranslation } from 'react-i18next';
 import { CaptureProtection, CaptureEventType } from '../helpers/CaptureProtection';
-
-/**
- * Global: Only one audio plays at a time (across screens/components)
- */
-let currentlyPlayingKey = null;
-const listeners = new Set();
-const notifyPlaying = (key) => {
-    currentlyPlayingKey = key;
-    listeners.forEach((fn) => fn(key));
-};
-const subscribePlaying = (fn) => {
-    listeners.add(fn);
-    return () => listeners.delete(fn);
-};
+import { useGlobalAudio } from '../providers/GlobalAudioProvider';
 
 export default function AudioPlayer({
     audio,
@@ -41,6 +27,7 @@ export default function AudioPlayer({
     initialLocalUri,
     initialSourceType,
     playNow,
+    artworkUri,
 }) {
     const { i18n } = useTranslation();
     const lang = i18n.resolvedLanguage ?? i18n.language ?? 'en';
@@ -48,8 +35,18 @@ export default function AudioPlayer({
     const { colors, isDark } = useAppTheme();
     // Preserve the brand purple in Light; keep player labels and icons readable in Dark.
     const controlColor = isDark ? colors.text : themeColor0.bgColor(1);
+    const {
+        currentMedia,
+        playbackStatus,
+        playLibraryTrack,
+        prepareLibraryTrack,
+        pausePlayback,
+        resumePlayback,
+        seekTo,
+        setPlaybackRate,
+        registerLibraryOwner,
+    } = useGlobalAudio();
 
-    const playerRef = useRef(null);
     const isSeekingRef = useRef(false);
     const wasPlayingRef = useRef(false);
     const currentSourceRef = useRef('remote');
@@ -58,6 +55,9 @@ export default function AudioPlayer({
     // Per instance stable key (for global single-play)
     const instanceKeyRef = useRef(`ap_${Math.random().toString(16).slice(2)}_${Date.now()}`);
     const instanceKey = instanceKeyRef.current;
+    const isActive = currentMedia?.type === 'library' && currentMedia.ownerId === instanceKey;
+    const skipNextParentStartRef = useRef(false);
+    const previousPlayingRef = useRef(playing);
 
     // ms
     const [total, setTotal] = useState(0);
@@ -81,6 +81,7 @@ export default function AudioPlayer({
     const cacheDir = `${FileSystem.documentDirectory}audio-cache/`;
     const fileName = remotePath ? remotePath.split('/').pop() : null;
     const trackId = audio?.[index]?.id ?? audio?.[index]?.file_gallery_id ?? index;
+    const previousTrackIdRef = useRef(trackId);
     const safeFileName = fileName ? `${trackId}_${fileName}` : `${trackId}.bin`;
     const localPath = `${cacheDir}${safeFileName}`;
     const localDonePath = `${localPath}.complete`;
@@ -179,21 +180,18 @@ export default function AudioPlayer({
         return () => { active = false; };
     }, [downloadedTracks, trackId, localPath, localDonePath]);
 
-    // Global single-play: when another player starts, pause this
-    useEffect(() => {
-        const unsub = subscribePlaying((activeKey) => {
-            if (activeKey !== instanceKey) {
-                if (playing) setPlaying(false);
-            }
-        });
-        return unsub;
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [instanceKey, playing]);
+    // Register this UI instance with the one global audio owner.
+    useEffect(() => registerLibraryOwner(instanceKey, () => setPlaying(false)), [
+        instanceKey,
+        registerLibraryOwner,
+        setPlaying,
+    ]);
 
     // Stop audio if screen recording starts
     useEffect(() => {
         const sub = CaptureProtection.addListener((eventType) => {
             if (eventType === CaptureEventType.RECORDING) {
+                pausePlayback(instanceKey);
                 setPlaying(false);
             }
         });
@@ -201,7 +199,7 @@ export default function AudioPlayer({
         return () => {
             sub?.remove?.();
         };
-    }, [setPlaying]);
+    }, [instanceKey, pausePlayback, setPlaying]);
 
     // Prevent screen recording while audio is playing
     useEffect(() => {
@@ -210,40 +208,52 @@ export default function AudioPlayer({
     }, []);
 
     const pauseSound = useCallback(() => {
+        pausePlayback(instanceKey);
         setPlaying(false);
-    }, [setPlaying]);
+    }, [instanceKey, pausePlayback, setPlaying]);
 
     const playSound = useCallback(() => {
-        // pause others
-        notifyPlaying(instanceKey);
+        const sourceUri = currentSourceRef.current === 'local' && localUri
+            ? localUri
+            : remoteUri;
+        if (!sourceUri) return;
 
-        console.log('[AudioPlayer] playSound', {
+        console.log('[AudioPlayer] request singleton playback', {
             source: currentSourceRef.current === 'local' ? 'LOCAL' : 'REMOTE',
-            uri: currentSourceRef.current === 'local' && localUri ? localUri : remoteUri,
+            uri: sourceUri,
             index,
             remotePath,
-            localPath,
-            localUri,
-            total,
-            width,
-            isLoaded,
+            trackId,
         });
 
-        // restart if near end
-        if (total > 0 && width >= total - 1500) {
-            seekTargetRef.current = 0;
-            seekIssuedAtRef.current = Date.now();
-            confirmedSeekRef.current = null;
-            setIsSeeking(true);
-            isSeekingRef.current = true;
-            playerRef.current?.seek(0);
-            setWidth(0);
-            setTempWidth(0);
-            // unlock will happen via onProgress reaching 0
-        }
+        const started = playLibraryTrack({
+            ownerId: instanceKey,
+            track: audio?.[index],
+            sourceUri,
+            maxDurationSeconds: maxPreviewSeconds,
+            rate,
+            artworkUri,
+        });
 
-        setPlaying(true);
-    }, [instanceKey, setPlaying, total, width]);
+        if (started) {
+            if (!playing) skipNextParentStartRef.current = true;
+            setPlaying(true);
+        }
+    }, [
+        audio,
+        index,
+        instanceKey,
+        localUri,
+        maxPreviewSeconds,
+        playLibraryTrack,
+        artworkUri,
+        playing,
+        rate,
+        remoteUri,
+        remotePath,
+        setPlaying,
+        trackId,
+    ]);
 
     const ensureLocalUri = useCallback(async () => {
         if (!localPath || !remoteUri) return false;
@@ -373,10 +383,10 @@ export default function AudioPlayer({
 
     // playNow is handled by parent screens; AudioPlayer does not consume it directly.
 
-    // Start playback once localUri becomes available
+    // Start playback once the selected track's local cache is ready.
     useEffect(() => {
         if (!pendingPlay) return;
-        if (!localUri) return;
+        if (!localUri || localUri !== localPath) return;
         console.log('[AudioPlayer] pendingPlay resolved -> start', {
             index,
             remotePath,
@@ -387,7 +397,7 @@ export default function AudioPlayer({
         setSourceType('local');
         playSound();
         setPendingPlay(false);
-    }, [localUri, pendingPlay, playSound]);
+    }, [localPath, localUri, pendingPlay, playSound]);
 
     const millisToMinutesAndSeconds = (millis) => {
         const safe = Number.isFinite(millis) ? Math.max(0, millis) : 0;
@@ -417,124 +427,140 @@ export default function AudioPlayer({
         setIsSeeking(false);
     };
 
+
+    // Prepare the selected library source while paused. The provider refuses to
+    // replace an active podcast or another screen's library session.
+    useEffect(() => {
+        if (!remoteUri) return;
+        if (currentMedia?.type === 'podcast') return;
+        if (currentMedia?.type === 'library' && currentMedia.ownerId !== instanceKey) return;
+
+        const sourceUri = sourceType === 'local' && localUri === localPath
+            ? localUri
+            : remoteUri;
+
+        prepareLibraryTrack({
+            ownerId: instanceKey,
+            track: audio?.[index],
+            sourceUri,
+            maxDurationSeconds: maxPreviewSeconds,
+            rate,
+            artworkUri,
+        });
+    }, [
+        audio,
+        artworkUri,
+        currentMedia?.ownerId,
+        currentMedia?.type,
+        index,
+        instanceKey,
+        localPath,
+        localUri,
+        maxPreviewSeconds,
+        prepareLibraryTrack,
+        rate,
+        remoteUri,
+        sourceType,
+        trackId,
+    ]);
+
+    // Parent screens can start a track directly from their track lists.
+    useEffect(() => {
+        const trackChanged = String(previousTrackIdRef.current) !== String(trackId);
+        const becamePlaying = playing && !previousPlayingRef.current;
+
+        previousTrackIdRef.current = trackId;
+        previousPlayingRef.current = playing;
+
+        if (!playing) {
+            skipNextParentStartRef.current = false;
+            if (isActive && playbackStatus.playing) pausePlayback(instanceKey);
+            return;
+        }
+
+        if (skipNextParentStartRef.current) {
+            skipNextParentStartRef.current = false;
+            return;
+        }
+
+        if (trackChanged && wantsLocal && localUri !== localPath) {
+            setPendingPlay(true);
+            setPlaying(false);
+            return;
+        }
+
+        if (becamePlaying || trackChanged) {
+            handlePlayPress();
+        }
+    }, [
+        handlePlayPress,
+        instanceKey,
+        isActive,
+        localPath,
+        localUri,
+        pausePlayback,
+        playbackStatus.playing,
+        playing,
+        setPlaying,
+        trackId,
+        wantsLocal,
+    ]);
+
+    // Reflect only this screen's active global session in its existing controls.
+    useEffect(() => {
+        if (!isActive) {
+            setTotal(0);
+            setWidth(0);
+            setTempWidth(0);
+            setIsLoaded(false);
+            setIsBuffering(false);
+            setLoadingErr(null);
+            return;
+        }
+
+        const durationMs = Math.max(0, Number(playbackStatus.duration) || 0) * 1000;
+        setTotal(limitMs ? Math.min(durationMs, limitMs) : durationMs);
+        setIsLoaded(!!playbackStatus.isLoaded);
+        setIsBuffering(!!playbackStatus.isBuffering);
+        setLoadingErr(playbackStatus.error || null);
+
+        if (isSeekingRef.current) {
+            const target = seekTargetRef.current;
+            if (typeof target === 'number') {
+                const currentMs = Math.max(0, Number(playbackStatus.currentTime) || 0) * 1000;
+                const elapsed = Date.now() - (seekIssuedAtRef.current ?? Date.now());
+                if (elapsed >= 1200 && Math.abs(currentMs - target) <= Math.max(750, (elapsed + 350) * rate)) {
+                    finishSeek(currentMs);
+                }
+            }
+            return;
+        }
+
+        const nextWidth = Math.max(0, Number(playbackStatus.currentTime) || 0) * 1000;
+        const confirmed = confirmedSeekRef.current;
+        if (confirmed) {
+            const ageMs = Date.now() - confirmed.confirmedAt;
+            if (ageMs < 1000 && Math.abs(nextWidth - confirmed.positionMs) > 400 + (ageMs + 250) * rate) {
+                return;
+            }
+            if (ageMs >= 1000) confirmedSeekRef.current = null;
+        }
+
+        setWidth(nextWidth);
+        setTempWidth(nextWidth);
+    }, [
+        isActive,
+        limitMs,
+        playbackStatus.currentTime,
+        playbackStatus.duration,
+        playbackStatus.error,
+        playbackStatus.isBuffering,
+        playbackStatus.isLoaded,
+        rate,
+    ]);
+
     return (
         <View>
-            <Video
-                key={sourceType === 'local' && localUri ? localUri : remoteUri} // force new native instance per track
-                ref={playerRef}
-                source={{ uri: sourceType === 'local' && localUri ? localUri : remoteUri }}
-                audioOnly
-                paused={!playing}
-                playInBackground
-                rate={rate}
-                playWhenInactive
-                ignoreSilentSwitch="ignore"
-                progressUpdateInterval={250}
-                onLoad={(meta) => {
-                    const dMs = (meta?.duration ?? 0) * 1000;
-                    const safe = Number.isFinite(dMs) ? dMs : 0;
-                    const capped = limitMs ? Math.min(safe, limitMs) : safe;
-                    console.log('[AudioPlayer] onLoad', {
-                        index,
-                        remotePath,
-                        source: sourceType === 'local' ? 'LOCAL' : 'REMOTE',
-                        uri: sourceType === 'local' && localUri ? localUri : remoteUri,
-                        durationMs: safe,
-                        cappedMs: capped,
-                    });
-                    setTotal(capped);
-                    setIsLoaded(true);
-                    setLoadingErr(null);
-                }}
-                onBuffer={(b) => {
-                    const buffering = !!b?.isBuffering;
-                    setIsBuffering(buffering);
-                    if (buffering) {
-                        console.log('[AudioPlayer] onBuffer start', {
-                            index,
-                            remotePath,
-                            source: sourceType,
-                        });
-                    } else {
-                        console.log('[AudioPlayer] onBuffer end', {
-                            index,
-                            remotePath,
-                            source: sourceType,
-                        });
-                    }
-                }}
-                onSeek={(event) => {
-                    const target = seekTargetRef.current;
-                    if (typeof target !== 'number') return;
-                    const requestedMs = Number(event?.seekTime) * 1000;
-                    // Ignore acknowledgements for an older seek if the user
-                    // scrubbed again before the previous native seek finished.
-                    if (event?.seekTime != null && Number.isFinite(requestedMs)
-                        && Math.abs(requestedMs - target) > 1000) return;
-                    const actualMs = event?.currentTime == null
-                        ? target : Number(event.currentTime) * 1000;
-                    finishSeek(actualMs);
-                }}
-                onProgress={(p) => {
-                    if (!isLoaded) return;
-
-                    const ctMs = (p?.currentTime ?? 0) * 1000;
-                    if (!Number.isFinite(ctMs)) return;
-                    const v = Math.max(0, Math.min(ctMs, maxSeekMs));
-
-                    if (isSeekingRef.current) {
-                        const target = seekTargetRef.current;
-                        // While the user drags, the native slider is the only
-                        // source of thumb position (not onProgress).
-                        if (typeof target !== 'number') return;
-                        // Wait for onSeek. A queued pre-seek progress event could
-                        // otherwise falsely confirm a small seek and snap back.
-                        // Fallback only after native seek has had time to settle.
-                        const elapsed = Date.now() - (seekIssuedAtRef.current ?? Date.now());
-                        if (elapsed >= 1200 && Math.abs(v - target) <= Math.max(750, (elapsed + 350) * rate)) {
-                            finishSeek(v);
-                        }
-                        return;
-                    }
-
-                    const confirmed = confirmedSeekRef.current;
-                    if (confirmed) {
-                        const ageMs = Date.now() - confirmed.confirmedAt;
-                        // Queued pre-seek progress can arrive after onSeek.
-                        // Never send the thumb back to that stale position.
-                        if (ageMs < 1000 && Math.abs(v - confirmed.positionMs) > 400 + (ageMs + 250) * rate) {
-                            return;
-                        }
-                        if (ageMs >= 1000) confirmedSeekRef.current = null;
-                    }
-
-                    if (limitMs && ctMs >= limitMs) {
-                        setWidth(limitMs);
-                        setTempWidth(limitMs);
-                        setPlaying(false);
-                        return;
-                    }
-
-                    setWidth(v);
-                    setTempWidth(v);
-                }}
-                onEnd={() => {
-                    setPlaying(false);
-                }}
-                onError={(e) => {
-                    console.log('[AudioPlayer] onError', {
-                        index,
-                        remotePath,
-                        source: sourceType === 'local' ? 'LOCAL' : 'REMOTE',
-                        uri: sourceType === 'local' && localUri ? localUri : remoteUri,
-                        error: e?.error ?? e,
-                    });
-                    setPlaying(false);
-                    setIsLoaded(false);
-                    setLoadingErr(e?.error ?? 'Audio load error');
-                }}
-            />
-
             <View style={[{ marginTop: 10, }, Platform.OS === 'web' && { paddingHorizontal: 15 }]}>
 
 
@@ -579,7 +605,7 @@ export default function AudioPlayer({
 
                         seekTargetRef.current = bounded; // ms
                         seekIssuedAtRef.current = Date.now();
-                        playerRef.current?.seek(bounded / 1000);
+                        seekTo(bounded / 1000);
                         if (wasPlayingRef.current) setPlaying(true);
                     }}
                 />
@@ -607,8 +633,8 @@ export default function AudioPlayer({
                         />
                     </TouchableOpacity>
                 )}
-                {!isLoaded && !loadingErr && <ActivityIndicator size={'large'} color={controlColor} />}
-                {(!playing && !(!isLoaded && !loadingErr)) && (
+                {isActive && !isLoaded && !loadingErr && <ActivityIndicator size={'large'} color={controlColor} />}
+                {(!playing && !(isActive && !isLoaded && !loadingErr)) && (
                     <TouchableOpacity
                         onPress={() => {
                             // if (!checkIsRecording()) {
@@ -629,7 +655,7 @@ export default function AudioPlayer({
                     </TouchableOpacity>
                 )}
 
-                {(playing && !(!isLoaded && !loadingErr)) && (
+                {(playing && !(isActive && !isLoaded && !loadingErr)) && (
                     <TouchableOpacity onPress={pauseSound}>
                         {isBuffering ? (
                             <ActivityIndicator size={"large"} color={controlColor} />
@@ -649,7 +675,10 @@ export default function AudioPlayer({
                 {[0.25, 0.5, 0.75, 1, 1.25, 1.5, 2].map((item) => (
                     <TouchableOpacity
                         key={item}
-                        onPress={() => setRate(item)}
+                        onPress={() => {
+                            setRate(item);
+                            if (isActive) setPlaybackRate(item, instanceKey);
+                        }}
                         style={{
                             paddingHorizontal: 12,
                             paddingVertical: 6,
