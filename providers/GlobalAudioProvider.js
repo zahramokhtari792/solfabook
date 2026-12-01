@@ -11,8 +11,10 @@ import { AppState, StyleSheet, View } from 'react-native';
 import Video from 'react-native-video';
 import { resolveDlUrl } from '../services/URL';
 import { registerPodcastPlay } from '../services/radioApi';
+import store from '../store';
 
 const GlobalAudioContext = createContext(null);
+const PodcastPlayCountContext = createContext({});
 
 const INITIAL_STATUS = {
     playing: false,
@@ -39,10 +41,16 @@ function reconcilePodcastPlayback(current, event) {
     };
 }
 
-const makeClientUuid = () => {
-    const random = () => Math.floor(Math.random() * 0x10000).toString(16).padStart(4, '0');
-    return random() + random() + '-' + random() + '-' + random() + '-' + random() + '-' + random() + random() + random();
-};
+function makeClientUuid() {
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, char => {
+        const random = Math.floor(Math.random() * 16);
+        return (char === 'x' ? random : (random & 3) | 8).toString(16);
+    });
+}
+
+function confirmedPlayCount(previous, incoming) {
+    return Math.max(Number(previous) || 0, Number(incoming) || 0);
+}
 
 export const GlobalAudioProvider = ({ children }) => {
     // There is exactly one native audio engine for every app audio source.
@@ -52,7 +60,8 @@ export const GlobalAudioProvider = ({ children }) => {
     const sourceRef = useRef(null);
     const pendingSeekRef = useRef(null);
     const ownerCallbacksRef = useRef(new Map());
-    const clientUuidRef = useRef(makeClientUuid());
+    const playSessionRef = useRef(null);
+    const [podcastPlayCounts, setPodcastPlayCounts] = useState({});
 
     const [source, setSource] = useState(null);
     const [currentMedia, setCurrentMedia] = useState(null);
@@ -133,11 +142,6 @@ export const GlobalAudioProvider = ({ children }) => {
         });
 
         if (String(previousId) !== String(podcast.id)) {
-            registerPodcastPlay({
-                podcastId: podcast.id,
-                clientUuid: clientUuidRef.current,
-            }).catch(error => console.warn('Unable to register podcast play:', error));
-
             if (options.transition) {
                 setPlaybackTransition({
                     ...options.transition,
@@ -455,12 +459,66 @@ export const GlobalAudioProvider = ({ children }) => {
         }));
     }, [notifyOwnerInactive]);
 
+    // Each actual listening session has its own idempotency key.
+    // Buffering, seeking and pause/resume reuse the same key.
+    const registerConfirmedPodcastPlay = useCallback(eventSource => {
+        const media = currentMediaRef.current;
+        if (media?.type !== 'podcast' || sourceRef.current !== eventSource) return;
+
+        let session = playSessionRef.current;
+        if (!session || session.source !== eventSource) {
+            session = {
+                source: eventSource,
+                podcastId: media.id,
+                clientUuid: makeClientUuid(),
+                pending: false,
+                registered: false,
+            };
+            playSessionRef.current = session;
+        }
+
+        // GlobalAudioProvider is mounted outside the Redux Provider.
+        // Read the latest token from the existing store, not from a stale closure.
+        const token = store.getState()?.auth?.token;
+        if (!token || session.pending || session.registered) return;
+        session.pending = true;
+
+        registerPodcastPlay({
+            podcastId: session.podcastId,
+            clientUuid: session.clientUuid,
+            token,
+        }).then(result => {
+            if (String(result?.podcast_id) !== String(session.podcastId)
+                || result?.play_count == null
+                || !Number.isSafeInteger(Number(result.play_count))
+                || Number(result.play_count) < 0) {
+                throw new Error('Invalid podcast play registration response');
+            }
+            session.registered = true;
+            const key = String(session.podcastId);
+            setPodcastPlayCounts(current => {
+                const count = confirmedPlayCount(current[key], result.play_count);
+                return current[key] === count ? current : { ...current, [key]: count };
+            });
+        }).catch(error => {
+            // Do not log Axios headers: they contain the bearer token.
+            console.warn('Unable to register podcast play:', {
+                podcastId: session.podcastId,
+                status: error?.response?.status,
+                message: error?.message,
+            });
+        }).finally(() => {
+            session.pending = false;
+        });
+    }, []);
+
     // Native media-session commands (lock screen, notification and headset)
     // can change playback without going through togglePlayback().
     const handlePodcastPlaybackStateChanged = useCallback((event, eventSource) => {
         if (currentMediaRef.current?.type !== 'podcast' || sourceRef.current !== eventSource) return;
         setPlaybackStatus(current => reconcilePodcastPlayback(current, event));
-    }, []);
+        if (event?.isPlaying === true) registerConfirmedPodcastPlay(eventSource);
+    }, [registerConfirmedPodcastPlay]);
 
     const handleBuffer = useCallback(buffer => {
         setPlaybackStatus(current => ({
@@ -469,8 +527,10 @@ export const GlobalAudioProvider = ({ children }) => {
         }));
     }, []);
 
-    const handleEnd = useCallback(() => {
+    const handleEnd = useCallback(eventSource => {
+        if (sourceRef.current !== eventSource) return;
         const media = currentMediaRef.current;
+        if (media?.type === 'podcast') playSessionRef.current = null;
         setPlaybackStatus(current => ({
             ...current,
             playing: false,
@@ -589,15 +649,22 @@ export const GlobalAudioProvider = ({ children }) => {
                             ? event => handlePodcastPlaybackStateChanged(event, source)
                             : undefined}
                         onBuffer={handleBuffer}
-                        onEnd={handleEnd}
+                        onEnd={() => handleEnd(source)}
                         onError={handleError}
                         onSeek={handleSeek}
                     />
                 ) : null}
             </View>
-            {children}
+            <PodcastPlayCountContext.Provider value={podcastPlayCounts}>
+                {children}
+            </PodcastPlayCountContext.Provider>
         </GlobalAudioContext.Provider>
     );
+};
+
+export const usePodcastPlayCount = (podcastId, serverCount) => {
+    const counts = useContext(PodcastPlayCountContext);
+    return confirmedPlayCount(serverCount, counts[String(podcastId)]);
 };
 
 export const useGlobalAudio = () => {
