@@ -44,10 +44,13 @@ export const useCryptoCheckout = (token, onPaid) => {
         return () => { subscription.remove(); clearInterval(timer); };
     }, [checkPending]);
 
-    const payWithCrypto = useCallback(async (fileId) => {
+    const payWithCrypto = useCallback(async (purchase) => {
         if (!token) return;
         try {
-            const payment = await createCryptoPayment(token, { file_id: fileId });
+            const payload = typeof purchase === 'object' && purchase !== null
+                ? purchase
+                : { file_id: purchase };
+            const payment = await createCryptoPayment(token, payload);
             orderRef.current = payment.order_id;
             await Linking.openURL(payment.gateway_url);
             showToastOrAlert(t('Crypto payment pending'));
