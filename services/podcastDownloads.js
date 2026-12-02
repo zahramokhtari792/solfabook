@@ -224,6 +224,7 @@ export async function downloadPodcast(podcast, { onProgress } = {}) {
             }
         }
 
+        if (cancelRequests.has(id)) throw new Error('Podcast download canceled.');
         await assertOfflineSubscriptionValid(token);
         const record = {
             ...podcast,
@@ -267,11 +268,9 @@ export async function downloadPodcast(podcast, { onProgress } = {}) {
 export async function cancelPodcastDownload(podcastId) {
     const id = String(podcastId);
     if (!pendingDownloads.has(id)) return false;
+    cancelRequests.add(id);
     const task = activeTasks.get(id);
-    if (!task) {
-        cancelRequests.add(id);
-        return true;
-    }
+    if (!task) return true;
     try {
         await task.cancelAsync();
     } catch {}

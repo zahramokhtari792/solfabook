@@ -26,6 +26,12 @@ const PodcastDownloadButton = ({ podcast, onDownloaded }) => {
     const [downloading, setDownloading] = useState(false);
     const [progress, setProgress] = useState(0);
     const canceledRef = useRef(false);
+    const mountedRef = useRef(true);
+
+    useEffect(() => {
+        mountedRef.current = true;
+        return () => { mountedRef.current = false; };
+    }, []);
 
     useEffect(() => {
         let active = true;
@@ -81,10 +87,14 @@ const PodcastDownloadButton = ({ podcast, onDownloaded }) => {
         setProgress(0);
         try {
             const record = await downloadPodcast(podcast, {
-                onProgress: value => setProgress(Number(value?.progress) || 0),
+                onProgress: value => {
+                    if (mountedRef.current) setProgress(Number(value?.progress) || 0);
+                },
             });
-            setDownloaded(record);
-            onDownloaded?.(record);
+            if (mountedRef.current) {
+                setDownloaded(record);
+                onDownloaded?.(record);
+            }
         } catch (error) {
             const wasCanceled = canceledRef.current || /cancel/i.test(String(error?.message || ''));
             if (!wasCanceled) {
@@ -94,7 +104,7 @@ const PodcastDownloadButton = ({ podcast, onDownloaded }) => {
                 );
             }
         } finally {
-            setDownloading(false);
+            if (mountedRef.current) setDownloading(false);
             canceledRef.current = false;
         }
     }, [
