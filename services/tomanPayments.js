@@ -1,0 +1,45 @@
+import axios from 'axios';
+import { uri } from './URL';
+
+const authorized = token => ({
+    headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+    timeout: 35000,
+});
+
+export const createWalletPayment = async (token, payload) =>
+    (await axios.post(`${uri}/toman/wallet/payments`, payload, authorized(token))).data;
+
+export const getWalletPayment = async (token, order) =>
+    (await axios.get(`${uri}/toman/wallet/payments/${encodeURIComponent(order)}`, authorized(token))).data;
+
+export const refreshWalletPayment = async (token, order) =>
+    (await axios.post(`${uri}/toman/wallet/payments/${encodeURIComponent(order)}/refresh`, {}, authorized(token))).data;
+
+// These helpers are deliberately independent of the UI for regression tests.
+export const isOrderId = value => typeof value === 'string'
+    && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
+
+export const isTomanGatewayUrl = value => typeof value === 'string'
+    && /^https:\/\/(?:payment\.zarinpal\.com\/pg\/StartPay\/A|sandbox\.zarinpal\.com\/pg\/StartPay\/S)[a-zA-Z0-9]{35}$/.test(value);
+
+export const normalizeTomanAmount = value => String(value ?? '')
+    .replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
+    .replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
+    .replace(/[,٬\s]/g, '');
+
+export const validTomanAmount = amount => /^\d+$/.test(String(amount))
+    && Number.isSafeInteger(Number(amount)) && Number(amount) >= 10000 && Number(amount) <= 100000000;
+
+export const makeWalletRequestKey = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, char => {
+    // This is a non-secret idempotency identifier, not an authorization token.
+    const n = Math.floor(Math.random() * 16);
+    return (char === 'x' ? n : (n & 3) | 8).toString(16);
+});
+
+export const walletPaymentOutcome = (payment, record) => {
+    if (!isOrderId(payment?.order_id) || Number(payment?.amount_toman) !== record.amount_toman
+        || (record.order_id && payment.order_id !== record.order_id)) throw new Error('Invalid wallet payment response');
+    if (payment.status === 'fulfilled' && payment.fulfilled === true) return 'paid';
+    if (['failed', 'reversed', 'request_failed', 'request_unknown'].includes(payment.status)) return 'failed';
+    return 'pending';
+};
