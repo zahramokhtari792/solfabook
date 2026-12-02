@@ -603,7 +603,7 @@ const AlbumDetail = ({ route, navigation }) => {
                                                                 )}
                                                             </View>
                                                         </View>
-                                                        {ownershipReady && !ownsAlbum && data?.need_subscription != 1 && (Number(item?.discounted_price ?? item?.price) > 0 || Number(item?.usdt_price) > 0) && <TouchableOpacity disabled={addLoader} style={[{ paddingVertical: 5, width: 100, borderWidth: 1, borderColor: themeColor0.bgColor(1), borderRadius: 5 }, NewStyles.center]}
+                                                        {ownershipReady && !ownsAlbum && data?.need_subscription != 1 && !item?.is_purchased && (Number(item?.discounted_price ?? item?.price) > 0 || Number(item?.usdt_price) > 0) && <TouchableOpacity disabled={addLoader} style={[{ paddingVertical: 5, width: 100, borderWidth: 1, borderColor: themeColor0.bgColor(1), borderRadius: 5 }, NewStyles.center]}
                                                             onPress={() => {
                                                                 if (item?.in_cart == 0) {
                                                                     addToAlbumCart(item?.id)
