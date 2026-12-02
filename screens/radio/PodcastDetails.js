@@ -484,7 +484,7 @@ const PodcastDetails = ({
                 return;
             }
 
-            if (isCurrent) {
+            if (isCurrent && (online || currentMedia?.isOffline)) {
                 togglePlayback();
                 return;
             }
@@ -492,6 +492,7 @@ const PodcastDetails = ({
             playPodcast(podcastToPlay);
         }, [
             currentData,
+            currentMedia?.isOffline,
             isCurrent,
             online,
             playPodcast,
