@@ -113,7 +113,13 @@ const FileDetail = ({ route, navigation }) => {
         queryClient.invalidateQueries({ queryKey: ['my-files'] });
         queryClient.invalidateQueries({ queryKey: ['my-albums'] });
         
-        showToastOrAlert(t('The file purchase was successful.'));
+        if (navigation.isFocused()) {
+            setText(t('The file purchase was successful.'));
+            setTextBtn(t('My Files'));
+            setVisible(true);
+        } else {
+            showToastOrAlert(t('The file purchase was successful.'));
+        }
     }, fileId);
 
     const gateWayPayment = async () => {
@@ -518,6 +524,7 @@ const FileDetail = ({ route, navigation }) => {
 
                             {ownershipReady && !ownsFile && <Pressable style={[styles.button, NewStyles.center, NewStyles.shadow, NewStyles.border8,]} onPress={() => {
                                 if (user && userToken) {
+                                    if (checkout.pending || checkout.loading) { showToastOrAlert(t('Content payment is awaiting confirmation.')); return; }
                                     if (data?.need_subscription == 1 && user?.active_subscription == 0) {
                                         navigation.navigate('Subscription');
                                     } else if (data?.need_subscription == 1 && user?.active_subscription == 1) {
@@ -527,7 +534,7 @@ const FileDetail = ({ route, navigation }) => {
                                         if (finalPrice == 0) {
                                             walletPayment()
                                         } else {
-                                            if (checkout.pending) { showToastOrAlert(t('Content payment is awaiting confirmation.')); } else if (checkout.ready && !checkout.loading) setPayModal(true)
+                                            if (checkout.ready && !checkout.loading) setPayModal(true)
                                         }
                                     }
                                 } else {
@@ -558,6 +565,10 @@ const FileDetail = ({ route, navigation }) => {
                                     onPress={async () => {
                                         if (!user || !userToken) {
                                             showModal();
+                                            return;
+                                        }
+                                        if (checkout.pending || checkout.loading) {
+                                            showToastOrAlert(t('Content payment is awaiting confirmation.'));
                                             return;
                                         }
                                         await payWithCrypto(fileId);
