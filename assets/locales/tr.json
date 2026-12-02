@@ -449,5 +449,21 @@
     "radioPodcastCount_one": "{{formattedCount}} podcast",
     "radioPodcastCount_other": "{{formattedCount}} podcast",
     "USDT total": "USDT toplamı",
-    "Buy with USDT": "USDT ile satın al"
+    "Buy with USDT": "USDT ile satın al",
+    "Pay directly with crypto": "USDT ile öde",
+    "Crypto payment confirmed": "USDT ödemeniz onaylandı.",
+    "Crypto payment review": "USDT ödemenizin incelenmesi gerekiyor.",
+    "Crypto payment failed": "USDT ödemeniz başarısız oldu.",
+    "Crypto payment pending": "USDT ödemenizin onaylanması bekleniyor.",
+    "Crypto payment unavailable": "USDT ile ödeme şu anda kullanılamıyor.",
+    "Crypto payment price missing": "Bu satın alma için USDT fiyatı belirlenmemiş.",
+    "Crypto payment already purchased": "Bu ürün daha önce satın alındı.",
+    "Crypto payment login required": "Lütfen hesabınıza giriş yapın.",
+    "Crypto payment could not start": "USDT ödemesi başlatılamadı. Lütfen tekrar deneyin.",
+    "Network error!": "Ağ hatası!",
+    "You have an active subscription and cannot purchase a new one.": "Aktif bir aboneliğiniz var; yeni bir abonelik satın alamazsınız.",
+    "Payment was successful.": "Ödeme başarılı oldu.",
+    "Payment encountered an error.": "Ödeme sırasında bir hata oluştu.",
+    "currency": "Tümen",
+    "My Files": "Dosyalarım"
 }
