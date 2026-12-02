@@ -32,6 +32,7 @@ import * as Linking from "expo-linking";
 import ConfirmationModal from './../../components/ConfirmationModal';
 import Avatar from '../../components/Avatar';
 import PaymentModal from '../../components/PaymentModal';
+import UsdtPurchaseButton from '../../components/UsdtPurchaseButton';
 import { useCryptoCheckout } from '../../hooks/useCryptoCheckout';
 import AlertModal from '../../components/AlertModal';
 import { fetchUser } from '../../slices/userSlice';
@@ -548,13 +549,24 @@ const FileDetail = ({ route, navigation }) => {
                                             <View>
                                                 {data?.discounted_price && <Text style={[NewStyles.discountText, NewStyles.text4, { fontSize: 12 }]}>{formatPrice(data?.price)}</Text>}
                                                 <Text style={NewStyles.text4}>{formatPrice(finalPrice)}</Text>
-                                                {Number(data?.usdt_price) > 0 && <Text style={[NewStyles.text4, { fontSize: 12, marginTop: 3 }]}>{Number(data.usdt_price).toFixed(2)} USDT</Text>}
                                             </View>
                                             <Text style={NewStyles.text4}>{t('currency unit')}</Text>
                                         </View>
                                     </View>}
 
                             </Pressable>}
+                            {!isMine && data?.need_subscription == 0 && (
+                                <UsdtPurchaseButton
+                                    price={data?.usdt_price}
+                                    onPress={async () => {
+                                        if (!user || !userToken) {
+                                            showModal();
+                                            return;
+                                        }
+                                        await payWithCrypto(fileId);
+                                    }}
+                                />
+                            )}
                             {isMine &&
                                 <Button
                                     customStyle={{ marginTop: 0 }}
@@ -779,7 +791,7 @@ const FileDetail = ({ route, navigation }) => {
                 <ConfirmationModal confirmationModal={deleteModal} setConfirmationModal={setDeleteModal} title={t('Delete comment')} action={deleteComment} message={t('Are you sure you want to delete your comment?')} />
             </View>
             <View>
-                <PaymentModal modal={paymodal} setModal={setPayModal} wallet={walletPayment} payment={gateWayPayment} crypto={() => { setPayModal(false); payWithCrypto(fileId); }} />
+                <PaymentModal modal={paymodal} setModal={setPayModal} wallet={walletPayment} payment={gateWayPayment} />
             </View>
             <View>
                 <AlertModal visible={visible}
