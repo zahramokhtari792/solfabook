@@ -149,7 +149,7 @@ const FileDetail = ({ route, navigation }) => {
     const walletPayment = () => {
         setPayModal(false)
         setLoader(true)
-        axios.post(`${uri}/walletPayment`, { file_id: fileId }, { headers: { 'Accept': 'application/json', 'Authorization': `Bearer ${userToken}` } })
+        axios.post(`${uri}/walletPayment`, { file_id: fileId, amount_toman: Number(finalPrice) }, { headers: { 'Accept': 'application/json', 'Authorization': `Bearer ${userToken}` } })
             .then((res) => {
                 if (finalPrice == 0) {
                     showToastOrAlert(t("The operation was successful."))

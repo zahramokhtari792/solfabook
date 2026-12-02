@@ -101,7 +101,7 @@ const AlbumCart = () => {
 
     const walletPayment = () => {
         setPaymentLoader(true)
-        axios.post(`${uri}/walletAlbumCartPayment`, {}, { headers: { 'Accept': 'application/json', 'Authorization': `Bearer ${userToken}` } })
+        axios.post(`${uri}/walletAlbumCartPayment`, { amount_toman: totalPrice(), track_ids: data.map(item => item.file_gallery_id) }, { headers: { 'Accept': 'application/json', 'Authorization': `Bearer ${userToken}` } })
             .then((res) => {
                 console.log(res?.data);
                 refreshPurchasedAlbums();
