@@ -103,18 +103,28 @@ export async function getDownloadedPodcasts() {
             continue;
         }
         try {
-            const info = await FileSystem.getInfoAsync(record.local_audio_uri);
-            if (info.exists && Number(info.size) > 0) valid.push(record);
-            else stale.push(record);
+            const info = await FileSystem.getInfoAsync(
+                record.local_audio_uri,
+                { md5: !!record.file_md5 },
+            );
+            const hashMatches = !record.file_md5
+                || String(info.md5 || '').toLowerCase() === String(record.file_md5).toLowerCase();
+            if (info.exists && Number(info.size) > 0 && hashMatches) valid.push(record);
+            else {
+                stale.push(record);
+                staleFiles.push(record);
+            }
         } catch {
             stale.push(record);
+            staleFiles.push(record);
         }
     }
 
     if (stale.length) {
         // Only delete files belonging to a different account. Missing-file
         // records are pruned without risking a concurrent replacement file.
-        await Promise.all(staleFiles.flatMap(record => [
+        const filesToDelete = staleFiles.filter(record => !pendingDownloads.has(String(record?.id)));
+        await Promise.all(filesToDelete.flatMap(record => [
             record?.local_audio_uri,
             record?.local_image_uri,
         ].filter(Boolean).map(uri => FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {}))));
@@ -144,6 +154,7 @@ export async function downloadPodcast(podcast, { onProgress } = {}) {
     let localAudioUri = null;
     let temporaryAudioUri = null;
     let localImageUri = null;
+    let expectedAudioBytes = 0;
 
     try {
         const token = await assertOfflineSubscriptionValid();
@@ -170,6 +181,7 @@ export async function downloadPodcast(podcast, { onProgress } = {}) {
             progress => {
                 const expected = Number(progress?.totalBytesExpectedToWrite) || 0;
                 const written = Number(progress?.totalBytesWritten) || 0;
+                if (expected > 0) expectedAudioBytes = expected;
                 onProgress?.({
                     downloadedBytes: written,
                     totalBytes: expected,
@@ -190,8 +202,12 @@ export async function downloadPodcast(podcast, { onProgress } = {}) {
         }
 
         await assertOfflineSubscriptionValid(token);
-        const audioInfo = await FileSystem.getInfoAsync(temporaryAudioUri);
-        if (!audioInfo.exists || Number(audioInfo.size) <= 0) {
+        const audioInfo = await FileSystem.getInfoAsync(temporaryAudioUri, { md5: true });
+        if (
+            !audioInfo.exists
+            || Number(audioInfo.size) <= 0
+            || (expectedAudioBytes > 0 && Number(audioInfo.size) < expectedAudioBytes)
+        ) {
             throw new Error('فایل صوتی دانلودشده معتبر نیست.');
         }
 
@@ -232,6 +248,7 @@ export async function downloadPodcast(podcast, { onProgress } = {}) {
             local_image_uri: localImageUri,
             downloaded_at: new Date().toISOString(),
             file_size: Number(audioInfo.size) || 0,
+            file_md5: audioInfo.md5 || null,
             owner_key: ownerKey,
         };
         await updateRecords(records => [
