@@ -467,6 +467,7 @@
     "This podcast is not downloaded for offline listening.": "لم يتم تنزيل هذا البودكاست للاستماع دون اتصال.",
     "Download failed": "فشل التنزيل",
     "Could not download podcast. Please try again.": "تعذر تنزيل البودكاست. يرجى المحاولة مرة أخرى.",
+    "Could not delete downloaded podcast.": "تعذر حذف البودكاست الذي تم تنزيله.",
     "Could not load downloaded podcasts.": "تعذر تحميل قائمة البودكاست التي تم تنزيلها.",
     "No downloaded podcasts yet.": "لم يتم تنزيل أي بودكاست بعد.",
     "Download podcasts to listen offline.": "نزّل البودكاست للاستماع إليه دون اتصال بالإنترنت.",

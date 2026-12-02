@@ -440,6 +440,7 @@
     "This podcast is not downloaded for offline listening.": "ئەم پۆدکاستە بۆ گوێگرتن بەبێ ئینتەرنێت داونەگیراوە.",
     "Download failed": "داگرتن سەرکەوتوو نەبوو",
     "Could not download podcast. Please try again.": "داگرتنی پۆدکاست نەکرا. تکایە دووبارە هەوڵ بدەرەوە.",
+    "Could not delete downloaded podcast.": "سڕینەوەی پۆدکاستە داگیراوەکە سەرکەوتوو نەبوو.",
     "Could not load downloaded podcasts.": "بارکردنی پۆدکاستە داگیراوەکان نەکرا.",
     "No downloaded podcasts yet.": "هێشتا هیچ پۆدکاستێک داونەگیراوە.",
     "Download podcasts to listen offline.": "پۆدکاستەکان دابگرە بۆ گوێگرتن بەبێ ئینتەرنێت.",

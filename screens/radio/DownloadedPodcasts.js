@@ -1,6 +1,5 @@
 import React, { useCallback, useState } from 'react';
 import {
-    Alert,
     FlatList,
     RefreshControl,
     StyleSheet,
@@ -16,6 +15,7 @@ import { useOfflineSubscription } from '../../components/OfflineSubscriptionProv
 import PodcastItem from '../../components/radio/PodcastItem';
 import { useGlobalAudio } from '../../providers/GlobalAudioProvider';
 import Loader from '../../components/Loader';
+import ConfirmationModal from '../../components/ConfirmationModal';
 import {
     deleteDownloadedPodcast,
     getDownloadedPodcasts,
@@ -32,6 +32,8 @@ const DownloadedPodcasts = ({ navigation }) => {
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState('');
+    const [podcastToDelete, setPodcastToDelete] = useState(null);
+    const [deletingId, setDeletingId] = useState(null);
 
     const loadPodcasts = useCallback(async (isRefresh = false) => {
         if (!ready) return;
@@ -47,7 +49,7 @@ const DownloadedPodcasts = ({ navigation }) => {
         try {
             setPodcasts(await getDownloadedPodcasts());
         } catch (requestError) {
-            setError(requestError?.message || t('Could not load downloaded podcasts.'));
+            setError(t('Could not load downloaded podcasts.'));
         } finally {
             setLoading(false);
             setRefreshing(false);
@@ -60,26 +62,26 @@ const DownloadedPodcasts = ({ navigation }) => {
         return unsubscribe;
     }, [loadPodcasts]));
 
-    const confirmDelete = useCallback(podcast => {
-        Alert.alert(
-            t('Delete downloaded podcast?'),
-            t('Are you sure you want to delete this downloaded podcast?'),
-            [
-                { text: t('Cancel'), style: 'cancel' },
-                {
-                    text: t('Delete'),
-                    style: 'destructive',
-                    onPress: async () => {
-                        if (currentMedia?.isOffline && String(currentPodcast?.id) === String(podcast.id)) {
-                            stopPlayback();
-                        }
-                        await deleteDownloadedPodcast(podcast.id);
-                        await loadPodcasts(true);
-                    },
-                },
-            ],
-        );
-    }, [currentPodcast?.id, loadPodcasts, stopPlayback, t]);
+    const confirmDelete = useCallback(async () => {
+        const podcast = podcastToDelete;
+        if (!podcast?.id || deletingId !== null) return;
+        setDeletingId(String(podcast.id));
+        setError('');
+        try {
+            // Removing another download, or a remotely playing copy, must
+            // never stop the currently playing podcast.
+            if (currentMedia?.type === 'podcast' && currentMedia.isOffline
+                && String(currentPodcast?.id) === String(podcast.id)) {
+                stopPlayback();
+            }
+            await deleteDownloadedPodcast(podcast.id);
+            await loadPodcasts(true);
+        } catch {
+            setError(t('Could not delete downloaded podcast.'));
+        } finally {
+            setDeletingId(null);
+        }
+    }, [podcastToDelete, deletingId, currentMedia, currentPodcast?.id, loadPodcasts, stopPlayback, t]);
 
     if (!ready) return <Loader />;
 
@@ -131,7 +133,8 @@ const DownloadedPodcasts = ({ navigation }) => {
                         </View>
                         <TouchableOpacity
                             activeOpacity={0.75}
-                            onPress={() => confirmDelete(item)}
+                            onPress={() => setPodcastToDelete(item)}
+                            disabled={deletingId !== null}
                             style={styles.deleteButton}
                             accessibilityRole="button"
                             accessibilityLabel={t('Delete downloaded podcast?')}
@@ -140,6 +143,13 @@ const DownloadedPodcasts = ({ navigation }) => {
                         </TouchableOpacity>
                     </View>
                 )}
+            />
+            <ConfirmationModal
+                title={t('Delete downloaded podcast?')}
+                message={t('Are you sure you want to delete this downloaded podcast?')}
+                confirmationModal={podcastToDelete !== null}
+                setConfirmationModal={visible => { if (!visible) setPodcastToDelete(null); }}
+                action={confirmDelete}
             />
         </View>
     );
