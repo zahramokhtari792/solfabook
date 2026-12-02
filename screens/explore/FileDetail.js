@@ -35,7 +35,6 @@ import PaymentModal from '../../components/PaymentModal';
 import UsdtPurchaseButton from '../../components/UsdtPurchaseButton';
 import { useCryptoCheckout } from '../../hooks/useCryptoCheckout';
 import useTomanCheckout from '../../hooks/useTomanCheckout';
-import TomanContentPaymentStatus from '../../components/TomanContentPaymentStatus';
 import AlertModal from '../../components/AlertModal';
 import { fetchUser } from '../../slices/userSlice';
 import { shareContent } from '../../helpers/ShareHelper';
@@ -121,6 +120,26 @@ const FileDetail = ({ route, navigation }) => {
             showToastOrAlert(t('The file purchase was successful.'));
         }
     }, fileId);
+
+    useEffect(() => {
+        if (checkout.message && checkout.message !== 'Content payment is awaiting confirmation.'
+            && navigation.isFocused()) {
+            showToastOrAlert(t(checkout.message));
+        }
+    }, [checkout.message, navigation, t]);
+
+    const resumePendingPayment = () => {
+        if (checkout.loading) return;
+        if (!checkout.ready) {
+            if (checkout.message) checkout.retryRestore();
+            return;
+        }
+        if (checkout.message === 'Content payment requires support review.') {
+            showToastOrAlert(t(checkout.message));
+            return;
+        }
+        checkout.pay();
+    };
 
     const gateWayPayment = async () => {
         if (!checkout.ready || checkout.loading) return;
@@ -416,7 +435,6 @@ const FileDetail = ({ route, navigation }) => {
                         checkLikedSaved();
                     }
                 }} />} showsVerticalScrollIndicator={false} keyboardDismissMode='none' >
-                    <TomanContentPaymentStatus checkout={checkout} />
 
 
                     <View style={[{ width: '100%', backgroundColor: themeColor1.bgColor(0.2), paddingTop: 10, paddingBottom: 25 }, NewStyles.row]}>
@@ -524,7 +542,7 @@ const FileDetail = ({ route, navigation }) => {
 
                             {ownershipReady && !ownsFile && <Pressable style={[styles.button, NewStyles.center, NewStyles.shadow, NewStyles.border8,]} onPress={() => {
                                 if (user && userToken) {
-                                    if (checkout.pending || checkout.loading) { showToastOrAlert(t('Content payment is awaiting confirmation.')); return; }
+                                    if (checkout.pending || checkout.loading || !checkout.ready) { resumePendingPayment(); return; }
                                     if (data?.need_subscription == 1 && user?.active_subscription == 0) {
                                         navigation.navigate('Subscription');
                                     } else if (data?.need_subscription == 1 && user?.active_subscription == 1) {
@@ -541,18 +559,18 @@ const FileDetail = ({ route, navigation }) => {
                                     showModal()
                                 }
                             }}>
-                                {(finalPrice == 0 && data?.need_subscription == 0) && <Text style={[NewStyles.title4]}>{t("Get free")}</Text>}
+                                {(!checkout.pending && finalPrice == 0 && data?.need_subscription == 0) && <Text style={[NewStyles.title4]}>{t("Get free")}</Text>}
                                 {
-                                    data?.need_subscription == 1 && <Text style={[NewStyles.title4]}>{(user && userToken && user?.active_subscription == 1) ? t("Get") : t("Buy subscription")}</Text>
+                                    !checkout.pending && data?.need_subscription == 1 && <Text style={[NewStyles.title4]}>{(user && userToken && user?.active_subscription == 1) ? t("Get") : t("Buy subscription")}</Text>
                                 }
-                                {(finalPrice > 0 && data?.need_subscription == 0) &&
+                                {(checkout.pending || (finalPrice > 0 && data?.need_subscription == 0)) &&
                                     <View style={[NewStyles.row, { height: 45, gap: 5 }]}>
-                                        <Text style={[NewStyles.title4]}>{t('Buy')}</Text>
+                                        <Text style={[NewStyles.title4]}>{t(checkout.pending ? 'Continue content payment' : 'Buy')}</Text>
                                         <View style={{ height: '50%', width: 2, backgroundColor: colors.surface, marginHorizontal: 5 }} />
                                         <View style={[NewStyles.row, { gap: 5 }]}>
                                             <View>
-                                                {data?.discounted_price && <Text style={[NewStyles.discountText, NewStyles.text4, { fontSize: 12 }]}>{formatPrice(data?.price)}</Text>}
-                                                <Text style={NewStyles.text4}>{formatPrice(finalPrice)}</Text>
+                                                {!checkout.pending && data?.discounted_price && <Text style={[NewStyles.discountText, NewStyles.text4, { fontSize: 12 }]}>{formatPrice(data?.price)}</Text>}
+                                                <Text style={NewStyles.text4}>{formatPrice(checkout.pending?.amount_toman ?? finalPrice)}</Text>
                                             </View>
                                             <Text style={NewStyles.text4}>{t('currency unit')}</Text>
                                         </View>
