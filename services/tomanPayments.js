@@ -43,3 +43,23 @@ export const walletPaymentOutcome = (payment, record) => {
     if (['failed', 'reversed', 'request_failed', 'request_unknown'].includes(payment.status)) return 'failed';
     return 'pending';
 };
+
+
+export const createSubscriptionPayment = async (token, payload) =>
+    (await axios.post(`${uri}/toman/subscription/payments`, payload, authorized(token))).data;
+export const getSubscriptionPayment = async (token, order) =>
+    (await axios.get(`${uri}/toman/subscription/payments/${encodeURIComponent(order)}`, authorized(token))).data;
+export const refreshSubscriptionPayment = async (token, order) =>
+    (await axios.post(`${uri}/toman/subscription/payments/${encodeURIComponent(order)}/refresh`, {}, authorized(token))).data;
+
+export const validSubscriptionPurchase = value => Number.isSafeInteger(Number(value?.subscription_id))
+    && Number(value.subscription_id) > 0 && Number.isSafeInteger(Number(value?.amount_toman))
+    && Number(value.amount_toman) > 0 && Number(value.amount_toman) <= 100000000;
+
+export const subscriptionPaymentOutcome = (payment, record) => {
+    if (!validSubscriptionPurchase(payment) || Number(payment.subscription_id) !== record.subscription_id) {
+        throw new Error('Invalid subscription payment response');
+    }
+    const outcome = walletPaymentOutcome(payment, record);
+    return payment.status === 'review' ? 'review' : outcome;
+};

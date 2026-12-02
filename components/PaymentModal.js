@@ -47,13 +47,13 @@ const PaymentModal = ({ modal, setModal, payment, wallet, crypto }) => {
                         </View>
                         <View style={[NewStyles.rowWrapper, { width: '90%' }]}>
 
-                            <View style={{ width: '48%', }}>
+                            {!!wallet && <View style={{ width: payment ? '48%' : '100%', }}>
                                 <Button onPress={wallet} title={t("Payment from wallet")} />
-                            </View>
+                            </View>}
 
-                            <View style={{ width: '48%', }}>
+                            {!!payment && <View style={{ width: wallet ? '48%' : '100%', }}>
                                 <Button onPress={payment} customStyle={{ borderWidth: 1, borderColor: themeColor0.bgColor(1), backgroundColor: colors.surface, marginVertical: 0 }} textStyle={{ color: colors.primaryText }} title={t("Payment from gateway")} />
-                            </View>
+                            </View>}
 
                         </View>
                         {cryptoEnabled && crypto && (
