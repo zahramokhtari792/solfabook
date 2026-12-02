@@ -10,6 +10,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { showToastOrAlert } from '../helpers/Common';
 import useTomanWalletCheckout from '../hooks/useTomanWalletCheckout';
 import { normalizeTomanAmount, validTomanAmount } from '../services/tomanPayments';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const Wallet = ({ modal, setModal }) => {
 
@@ -32,7 +33,7 @@ const Wallet = ({ modal, setModal }) => {
     });
     const effectivePrice = checkout.pending ? String(checkout.pending.amount_toman) : price;
     const inputLocked = !!checkout.pending || checkout.loading || !checkout.ready;
-
+    const insets = useSafeAreaInsets();
     const item = ({ item }) => {
         return (
             <TouchableOpacity style={[styles.price, effectivePrice == item.price && { backgroundColor: themeColor0.bgColor(1), borderColor: themeColor0.bgColor(1) }]} disabled={inputLocked} onPress={() => setPrice(item.price)}>
@@ -47,7 +48,7 @@ const Wallet = ({ modal, setModal }) => {
 
             <TouchableWithoutFeedback onPress={() => { if (Platform.OS !== 'web') { setModal(false); } }}>
                 <KeyboardAvoidingView behavior={Platform.OS == "ios" ? 'height' : 'height'} keyboardVerticalOffset={Platform.OS === 'android' ? 0 : 0} style={{ flex: 1, backgroundColor: themeColor10.bgColor(0.2), }}>
-                    <View style={[styles.modal, { backgroundColor: colors.surface }, NewStyles.shadow]}>
+                    <View style={[styles.modal, { backgroundColor: colors.surface, paddingBottom:insets.bottom }, NewStyles.shadow]}>
                         <Text style={[NewStyles.title, { textAlign: 'center' }]}>
                             {t('Recharge wallet')}
                         </Text>
