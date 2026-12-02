@@ -458,5 +458,20 @@
     "radioPodcastCount_many": "{{formattedCount}} بودكاست",
     "radioPodcastCount_other": "{{formattedCount}} بودكاست",
     "USDT total": "إجمالي USDT",
-    "Buy with USDT": "شراء باستخدام USDT"
+    "Buy with USDT": "شراء باستخدام USDT",
+    "Pay directly with crypto": "الدفع باستخدام USDT",
+    "Crypto payment confirmed": "تم تأكيد الدفع باستخدام USDT.",
+    "Crypto payment review": "يحتاج الدفع باستخدام USDT إلى مزيد من المراجعة.",
+    "Crypto payment failed": "لم تنجح عملية الدفع باستخدام USDT.",
+    "Crypto payment pending": "في انتظار تأكيد الدفع باستخدام USDT.",
+    "Crypto payment unavailable": "الدفع باستخدام USDT غير متاح حاليًا.",
+    "Crypto payment price missing": "لم يُحدَّد سعر لهذه العملية باستخدام USDT.",
+    "Crypto payment already purchased": "تم شراء هذا العنصر مسبقًا.",
+    "Crypto payment login required": "يرجى تسجيل الدخول إلى حسابك.",
+    "Crypto payment could not start": "تعذر بدء الدفع باستخدام USDT. يرجى المحاولة مرة أخرى.",
+    "Network error!": "خطأ في الاتصال بالشبكة!",
+    "You have an active subscription and cannot purchase a new one.": "لديك اشتراك نشط ولا يمكنك شراء اشتراك جديد.",
+    "Payment was successful.": "تم الدفع بنجاح.",
+    "Payment encountered an error.": "حدث خطأ أثناء الدفع.",
+    "currency": "تومان"
 }
