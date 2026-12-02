@@ -472,5 +472,7 @@
     "Download podcasts to listen offline.": "نزّل البودكاست للاستماع إليه دون اتصال بالإنترنت.",
     "Delete downloaded podcast?": "حذف البودكاست الذي تم تنزيله؟",
     "Are you sure you want to delete this downloaded podcast?": "هل أنت متأكد من إزالة هذا البودكاست من جهازك؟",
-    "Delete": "حذف"
+    "Delete": "حذف",
+    "Internet connection required": "يلزم الاتصال بالإنترنت",
+    "Connect to the internet to download podcasts.": "اتصل بالإنترنت لتنزيل البودكاست."
 }

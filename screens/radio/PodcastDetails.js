@@ -466,6 +466,11 @@ const PodcastDetails = ({
                 return;
             }
 
+            if (!online && !/^file:\/\//i.test(String(currentData.local_audio_uri || ''))) {
+                setError(t('This podcast is not downloaded for offline listening.'));
+                return;
+            }
+
             if (isCurrent) {
                 togglePlayback();
                 return;
@@ -475,7 +480,9 @@ const PodcastDetails = ({
         }, [
             currentData,
             isCurrent,
+            online,
             playPodcast,
+            t,
             togglePlayback,
         ]);
 

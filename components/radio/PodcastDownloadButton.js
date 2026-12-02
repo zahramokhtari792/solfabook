@@ -6,6 +6,7 @@ import { useSelector } from 'react-redux';
 import { useAppTheme } from '../../context/ThemeProvider';
 import { useLoginModal } from '../../context/LoginProvider';
 import { useOfflineSubscription } from '../OfflineSubscriptionProvider';
+import { useInternetStatus } from '../../hooks/useInternetStatus';
 import {
     cancelPodcastDownload,
     downloadPodcast,
@@ -18,6 +19,7 @@ const PodcastDownloadButton = ({ podcast, onDownloaded }) => {
     const token = useSelector(state => state?.auth?.token);
     const { colors } = useAppTheme();
     const { ready, valid } = useOfflineSubscription();
+    const online = useInternetStatus();
     const { showModal: showLoginModal } = useLoginModal();
     const styles = useMemo(() => makeStyles(colors), [colors]);
     const [downloaded, setDownloaded] = useState(null);
@@ -58,6 +60,13 @@ const PodcastDownloadButton = ({ podcast, onDownloaded }) => {
             return;
         }
         if (!ready) return;
+        if (!online) {
+            Alert.alert(
+                t('Internet connection required'),
+                t('Connect to the internet to download podcasts.'),
+            );
+            return;
+        }
         if (!valid) {
             Alert.alert(
                 t('Offline subscription required'),
@@ -88,7 +97,7 @@ const PodcastDownloadButton = ({ podcast, onDownloaded }) => {
             canceledRef.current = false;
         }
     }, [
-        downloading, podcast, token, showLoginModal, ready, valid,
+        downloading, podcast, token, showLoginModal, ready, valid, online,
         t, downloaded, onDownloaded,
     ]);
 

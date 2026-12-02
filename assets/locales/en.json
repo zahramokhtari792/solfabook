@@ -495,5 +495,7 @@
     "Download podcasts to listen offline.": "Download podcasts to listen without an internet connection.",
     "Delete downloaded podcast?": "Delete downloaded podcast?",
     "Are you sure you want to delete this downloaded podcast?": "Are you sure you want to remove this podcast from your device?",
-    "Delete": "Delete"
+    "Delete": "Delete",
+    "Internet connection required": "Internet connection required",
+    "Connect to the internet to download podcasts.": "Connect to the internet to download podcasts."
 }

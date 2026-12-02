@@ -463,5 +463,7 @@
     "Download podcasts to listen offline.": "İnternet bağlantısı olmadan dinlemek için podcast'leri indirin.",
     "Delete downloaded podcast?": "İndirilen podcast silinsin mi?",
     "Are you sure you want to delete this downloaded podcast?": "Bu podcast'i cihazınızdan silmek istediğinizden emin misiniz?",
-    "Delete": "Sil"
+    "Delete": "Sil",
+    "Internet connection required": "İnternet bağlantısı gerekli",
+    "Connect to the internet to download podcasts.": "Podcast indirmek için internete bağlanın."
 }

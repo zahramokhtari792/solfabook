@@ -10,6 +10,8 @@ import {
 const STORAGE_KEY = 'offline-podcast-downloads-v1';
 const listeners = new Set();
 const activeTasks = new Map();
+const pendingDownloads = new Set();
+const cancelRequests = new Set();
 let writes = Promise.resolve();
 
 const getDirectory = () => `${FileSystem.documentDirectory}audio-cache/podcasts/`;
@@ -22,6 +24,12 @@ function getExtension(url, fallback = '.mp3') {
     const clean = String(url ?? '').split('?')[0].split('#')[0];
     const match = clean.match(/\.(mp3|m4a|aac|wav|ogg|opus|flac|webm)$/i);
     return match ? match[0].toLowerCase() : fallback;
+}
+
+function getImageExtension(url) {
+    const clean = String(url ?? '').split('?')[0].split('#')[0];
+    const match = clean.match(/\.(webp|png|jpe?g|gif)$/i);
+    return match ? match[0].toLowerCase() : '.jpg';
 }
 
 function fingerprint(value) {
@@ -103,28 +111,34 @@ export async function getDownloadedPodcast(podcastId) {
 export async function downloadPodcast(podcast, { onProgress } = {}) {
     const id = String(podcast?.id ?? '');
     if (!id) throw new Error('شناسه پادکست معتبر نیست.');
+    if (pendingDownloads.has(id)) throw new Error('دانلود این پادکست در حال انجام است.');
 
-    const token = await assertOfflineSubscriptionValid();
-    if (!FileSystem.documentDirectory) {
-        throw new Error('ذخیره‌سازی فایل در این دستگاه در دسترس نیست.');
-    }
-
-    const remoteAudio = resolveDlUrl(podcast?.audio_url);
-    if (!remoteAudio) throw new Error('آدرس فایل صوتی پادکست معتبر نیست.');
-
-    const directory = getDirectory();
-    await FileSystem.makeDirectoryAsync(directory, { intermediates: true });
-
-    const baseName = safeId(id);
-    const localAudioUri = `${directory}${baseName}${getExtension(remoteAudio)}`;
-    const temporaryAudioUri = `${localAudioUri}.part`;
-    const previousRecords = await readRecords();
-    const ownerKey = fingerprint(token);
+    pendingDownloads.add(id);
     let task = null;
     let audioReplaced = false;
+    let localAudioUri = null;
+    let temporaryAudioUri = null;
     let localImageUri = null;
+    let previousRecords = [];
 
     try {
+        const token = await assertOfflineSubscriptionValid();
+        if (!FileSystem.documentDirectory) {
+            throw new Error('ذخیره‌سازی فایل در این دستگاه در دسترس نیست.');
+        }
+
+        const remoteAudio = resolveDlUrl(podcast?.audio_url);
+        if (!remoteAudio) throw new Error('آدرس فایل صوتی پادکست معتبر نیست.');
+
+        const directory = getDirectory();
+        await FileSystem.makeDirectoryAsync(directory, { intermediates: true });
+
+        const baseName = safeId(id);
+        localAudioUri = `${directory}${baseName}${getExtension(remoteAudio)}`;
+        temporaryAudioUri = `${localAudioUri}.part`;
+        previousRecords = await readRecords();
+        const ownerKey = fingerprint(token);
+
         await FileSystem.deleteAsync(temporaryAudioUri, { idempotent: true });
         task = await createOfflineDownloadResumable(
             remoteAudio,
@@ -142,7 +156,12 @@ export async function downloadPodcast(podcast, { onProgress } = {}) {
         );
         activeTasks.set(id, task);
 
-        const result = await task.downloadAsync();
+        const downloadPromise = task.downloadAsync();
+        if (cancelRequests.has(id)) {
+            cancelRequests.delete(id);
+            await task.cancelAsync().catch(() => {});
+        }
+        const result = await downloadPromise;
         if (!result || (result.status != null && (result.status < 200 || result.status >= 300))) {
             throw new Error('دریافت فایل صوتی با خطا مواجه شد.');
         }
@@ -159,17 +178,21 @@ export async function downloadPodcast(podcast, { onProgress } = {}) {
 
         const remoteImage = resolveDlUrl(podcast?.image_url);
         if (remoteImage) {
-            const imageUri = `${directory}${baseName}-cover${getExtension(remoteImage, '.jpg')}`;
+            const imageUri = `${directory}${baseName}-cover${getImageExtension(remoteImage)}`;
             const temporaryImageUri = `${imageUri}.part`;
             try {
                 await FileSystem.deleteAsync(temporaryImageUri, { idempotent: true });
-                await downloadOfflineFile(remoteImage, temporaryImageUri);
-                const imageInfo = await FileSystem.getInfoAsync(temporaryImageUri);
-                if (imageInfo.exists && Number(imageInfo.size) > 0) {
-                    await assertOfflineSubscriptionValid(token);
-                    await FileSystem.deleteAsync(imageUri, { idempotent: true });
-                    await FileSystem.moveAsync({ from: temporaryImageUri, to: imageUri });
-                    localImageUri = imageUri;
+                const imageResult = await downloadOfflineFile(remoteImage, temporaryImageUri);
+                if (imageResult?.status == null || (imageResult.status >= 200 && imageResult.status < 300)) {
+                    const imageInfo = await FileSystem.getInfoAsync(temporaryImageUri);
+                    if (imageInfo.exists && Number(imageInfo.size) > 0) {
+                        await assertOfflineSubscriptionValid(token);
+                        await FileSystem.deleteAsync(imageUri, { idempotent: true });
+                        await FileSystem.moveAsync({ from: temporaryImageUri, to: imageUri });
+                        localImageUri = imageUri;
+                    } else {
+                        await FileSystem.deleteAsync(temporaryImageUri, { idempotent: true });
+                    }
                 } else {
                     await FileSystem.deleteAsync(temporaryImageUri, { idempotent: true });
                 }
@@ -192,15 +215,7 @@ export async function downloadPodcast(podcast, { onProgress } = {}) {
             record,
         ];
         await writeRecords(nextRecords);
-
-        try {
-            await assertOfflineSubscriptionValid(token);
-        } catch (error) {
-            await FileSystem.deleteAsync(localAudioUri, { idempotent: true });
-            if (localImageUri) await FileSystem.deleteAsync(localImageUri, { idempotent: true });
-            await writeRecords(nextRecords.filter(item => String(item.id) !== id));
-            throw error;
-        }
+        await assertOfflineSubscriptionValid(token);
 
         onProgress?.({
             downloadedBytes: Number(audioInfo.size) || 0,
@@ -209,8 +224,10 @@ export async function downloadPodcast(podcast, { onProgress } = {}) {
         });
         return record;
     } catch (error) {
-        await FileSystem.deleteAsync(temporaryAudioUri, { idempotent: true }).catch(() => {});
-        if (audioReplaced) {
+        if (temporaryAudioUri) {
+            await FileSystem.deleteAsync(temporaryAudioUri, { idempotent: true }).catch(() => {});
+        }
+        if (audioReplaced && localAudioUri) {
             await FileSystem.deleteAsync(localAudioUri, { idempotent: true }).catch(() => {});
             if (localImageUri) await FileSystem.deleteAsync(localImageUri, { idempotent: true }).catch(() => {});
             const current = await readRecords().catch(() => previousRecords);
@@ -219,12 +236,19 @@ export async function downloadPodcast(podcast, { onProgress } = {}) {
         throw error;
     } finally {
         if (activeTasks.get(id) === task) activeTasks.delete(id);
+        pendingDownloads.delete(id);
+        cancelRequests.delete(id);
     }
 }
 
 export async function cancelPodcastDownload(podcastId) {
-    const task = activeTasks.get(String(podcastId));
-    if (!task) return false;
+    const id = String(podcastId);
+    if (!pendingDownloads.has(id)) return false;
+    const task = activeTasks.get(id);
+    if (!task) {
+        cancelRequests.add(id);
+        return true;
+    }
     try {
         await task.cancelAsync();
     } catch {}
@@ -232,6 +256,7 @@ export async function cancelPodcastDownload(podcastId) {
 }
 
 export async function cancelAllPodcastDownloads() {
+    pendingDownloads.forEach(id => cancelRequests.add(id));
     const tasks = Array.from(activeTasks.values());
     await Promise.all(tasks.map(task => Promise.resolve(task.cancelAsync()).catch(() => {})));
 }

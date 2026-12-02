@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../context/ThemeProvider';
 import { useOfflineSubscription } from '../../components/OfflineSubscriptionProvider';
 import PodcastItem from '../../components/radio/PodcastItem';
+import { useGlobalAudio } from '../../providers/GlobalAudioProvider';
 import Loader from '../../components/Loader';
 import {
     deleteDownloadedPodcast,
@@ -25,6 +26,7 @@ const DownloadedPodcasts = ({ navigation }) => {
     const { t } = useTranslation();
     const { colors } = useAppTheme();
     const { ready, valid } = useOfflineSubscription();
+    const { currentPodcast, stopPlayback } = useGlobalAudio();
     const styles = makeStyles(colors);
     const [podcasts, setPodcasts] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -68,13 +70,16 @@ const DownloadedPodcasts = ({ navigation }) => {
                     text: t('Delete'),
                     style: 'destructive',
                     onPress: async () => {
+                        if (String(currentPodcast?.id) === String(podcast.id)) {
+                            stopPlayback();
+                        }
                         await deleteDownloadedPodcast(podcast.id);
                         await loadPodcasts(true);
                     },
                 },
             ],
         );
-    }, [loadPodcasts, t]);
+    }, [currentPodcast?.id, loadPodcasts, stopPlayback, t]);
 
     if (!ready) return <Loader />;
 
@@ -149,7 +154,7 @@ const makeStyles = colors => StyleSheet.create({
     },
     list: {
         paddingHorizontal: 16,
-        paddingBottom: 24,
+        paddingBottom: 130,
     },
     emptyList: {
         flexGrow: 1,

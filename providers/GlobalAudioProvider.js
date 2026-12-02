@@ -128,7 +128,7 @@ export const GlobalAudioProvider = ({ children }) => {
         const localAudioUri = String(podcast?.local_audio_uri || '').trim();
         const isOfflineFile = /^file:\/\//i.test(localAudioUri);
         const audioUrl = isOfflineFile ? localAudioUri : resolveDlUrl(podcast?.audio_url);
-        if (!podcast?.id || !audioUrl) return false;
+        if (!podcast?.id || !audioUrl || (!online && !isOfflineFile)) return false;
 
         const previousId = currentPodcastRef.current?.id;
         const nextPodcast = { ...podcast };
@@ -170,7 +170,7 @@ export const GlobalAudioProvider = ({ children }) => {
         }
 
         return true;
-    }, [notifyLibraryOwners, updateCurrentMedia, updateSource]);
+    }, [notifyLibraryOwners, online, updateCurrentMedia, updateSource]);
 
     const playLibraryTrack = useCallback(({
         ownerId,

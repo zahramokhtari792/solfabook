@@ -559,5 +559,7 @@
     "No downloaded podcasts yet.": "هنوز پادکستی دانلود نکرده‌اید.",
     "Download podcasts to listen offline.": "برای گوش دادن بدون اینترنت، پادکست‌ها را دانلود کنید.",
     "Delete downloaded podcast?": "حذف پادکست دانلودشده؟",
-    "Are you sure you want to delete this downloaded podcast?": "از حذف این پادکست از دستگاه مطمئن هستید؟"
+    "Are you sure you want to delete this downloaded podcast?": "از حذف این پادکست از دستگاه مطمئن هستید؟",
+    "Internet connection required": "اتصال اینترنت لازم است",
+    "Connect to the internet to download podcasts.": "برای دانلود پادکست به اینترنت متصل شوید."
 }
