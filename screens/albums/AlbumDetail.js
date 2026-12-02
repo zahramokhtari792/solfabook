@@ -1,6 +1,6 @@
 import { useAppTheme } from '../../context/ThemeProvider';
-import { Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, Image, KeyboardAvoidingView, Platform, ImageBackground, RefreshControl, ActivityIndicator } from 'react-native'
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { Alert, AppState, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, Image, KeyboardAvoidingView, Platform, ImageBackground, RefreshControl, ActivityIndicator } from 'react-native'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNewStyles, deviceWidthScreen, langIsRTL } from '../../styles/NewStyles';
 import axios from 'axios';
 import { dlUrl, imageUri, mainUri, uri } from '../../services/URL';
@@ -67,6 +67,12 @@ const AlbumDetail = ({ route, navigation }) => {
     const [like, setLike] = useState(false);
     const [isMine, setIsMine] = useState(false);
     const [hasFullAlbumPurchase, setHasFullAlbumPurchase] = useState(false);
+    const ownershipScope = userToken ? JSON.stringify([userToken, fileId]) : null;
+    const ownershipScopeRef = useRef(ownershipScope);
+    ownershipScopeRef.current = ownershipScope;
+    const ownershipRequestRef = useRef(0);
+    const [checkedOwnershipScope, setCheckedOwnershipScope] = useState(null);
+    const ownershipReady = !userToken || checkedOwnershipScope === ownershipScope;
     const [paymodal, setPayModal] = useState(false)
     const [addLoader, setAddLoader] = useState(false)
     const [fileGalleryId, setFileGalleryId] = useState()
@@ -81,6 +87,8 @@ const AlbumDetail = ({ route, navigation }) => {
     const [comments, setComments] = useState([])
     const [myComment, setMyComments] = useState()
     const { payWithCrypto } = useCryptoCheckout(userToken, () => {
+        setPayModal(false);
+        checkLikedSaved();
         dispatch(fetchUser(userToken));
         queryClient.invalidateQueries({ queryKey: ['my-albums'] });
         navigation.navigate('MainLayout', { screen: 'MyLibrary', params: { screen: 'MyAlbum' } });
@@ -256,8 +264,12 @@ const AlbumDetail = ({ route, navigation }) => {
 
 
     const checkLikedSaved = () => {
-        axios.post(`${uri}/checkLikedSaved`, { id: fileId }, { headers: { 'Accept': 'application/json', 'Authorization': `Bearer ${userToken}` } })
+        if (!userToken || !fileId) return;
+        const requestId = ++ownershipRequestRef.current;
+        const scope = ownershipScope;
+        return axios.post(`${uri}/checkLikedSaved`, { id: fileId }, { headers: { 'Accept': 'application/json', 'Authorization': `Bearer ${userToken}` } })
             .then((res) => {
+                if (requestId !== ownershipRequestRef.current || scope !== ownershipScopeRef.current) return;
                 if (res?.data?.liked == 1) {
                     setLike(true)
                 } else {
@@ -272,6 +284,7 @@ const AlbumDetail = ({ route, navigation }) => {
                 setIsMine(res?.data?.is_mine == 1);
                 setHasFullAlbumPurchase(res?.data?.has_full_album_purchase == 1);
                 setMyComments(res?.data?.comment)
+                setCheckedOwnershipScope(scope);
             })
             .catch((err) => {
                 handleError(err)
@@ -381,8 +394,16 @@ const AlbumDetail = ({ route, navigation }) => {
         else {
             setIsMine(false);
             setHasFullAlbumPurchase(false);
+            setCheckedOwnershipScope(null);
         }
-    }, [userToken, user?.active_subscription]))
+        const subscription = AppState.addEventListener('change', state => {
+            if (state === 'active' && userToken) checkLikedSaved();
+        });
+        return () => {
+            subscription.remove();
+            ownershipRequestRef.current++;
+        };
+    }, [fileId, userToken, user?.active_subscription]))
 
     useFocusEffect(useCallback(() => {
         let alive = true;
@@ -392,6 +413,8 @@ const AlbumDetail = ({ route, navigation }) => {
             .catch(() => { if (alive) setAdOnlineExpiresAt(null); });
         return () => { alive = false; };
     }, [userToken]));
+    const ownsAlbum = Boolean(userToken && ownershipReady &&
+        (data?.need_subscription == 1 ? isMine : hasFullAlbumPurchase));
     if (loader) {
         return (
             <Loader />
@@ -470,7 +493,7 @@ const AlbumDetail = ({ route, navigation }) => {
                         }
 
                         <View style={{ paddingHorizontal: '5%' }}>
-                            {!(data?.need_subscription == 1 && isMine) ?
+                            {ownershipReady && (!ownsAlbum ?
                                 <Pressable style={[styles.button, NewStyles.center, NewStyles.shadow, NewStyles.border8,]} onPress={() => {
                                     if (!user || !userToken) {
                                         showModal()
@@ -501,8 +524,8 @@ const AlbumDetail = ({ route, navigation }) => {
                                                 </View>}
                                         </>}
                                 </Pressable> :
-                                <Button title={t('View File')} onPress={() => navigation.navigate('MusicPlayer', { file: data })} />}
-                            {!hasFullAlbumPurchase && data?.need_subscription == 0 && (
+                                <Button title={t('View File')} onPress={() => navigation.navigate('MusicPlayer', { file: data })} />)}
+                            {ownershipReady && !ownsAlbum && data?.need_subscription == 0 && (
                                 <UsdtPurchaseButton
                                     price={data?.usdt_price}
                                     onPress={async () => {
@@ -580,7 +603,7 @@ const AlbumDetail = ({ route, navigation }) => {
                                                                 )}
                                                             </View>
                                                         </View>
-                                                        {data?.need_subscription != 1 && (Number(item?.discounted_price ?? item?.price) > 0 || Number(item?.usdt_price) > 0) && <TouchableOpacity disabled={addLoader} style={[{ paddingVertical: 5, width: 100, borderWidth: 1, borderColor: themeColor0.bgColor(1), borderRadius: 5 }, NewStyles.center]}
+                                                        {ownershipReady && !ownsAlbum && data?.need_subscription != 1 && (Number(item?.discounted_price ?? item?.price) > 0 || Number(item?.usdt_price) > 0) && <TouchableOpacity disabled={addLoader} style={[{ paddingVertical: 5, width: 100, borderWidth: 1, borderColor: themeColor0.bgColor(1), borderRadius: 5 }, NewStyles.center]}
                                                             onPress={() => {
                                                                 if (item?.in_cart == 0) {
                                                                     addToAlbumCart(item?.id)
