@@ -145,6 +145,7 @@ const PDFReaderWebView = ({ route, downloadedPdf, downloadPdf, pdfDownloadKey })
             if (!active) return;
             loadedPdfRequestRef.current = requestKey;
             setPdfBase64(base64);
+            setFetchingPdf(false);
         };
         const tryReadLocal = async () => {
             if (!localUri) return false;
