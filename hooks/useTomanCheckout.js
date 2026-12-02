@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Linking } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createWalletPayment, getWalletPayment, refreshWalletPayment, isOrderId, isTomanGatewayUrl, validTomanAmount, makeWalletRequestKey, walletPaymentOutcome, createSubscriptionPayment, getSubscriptionPayment, refreshSubscriptionPayment, validSubscriptionPurchase, subscriptionPaymentOutcome } from '../services/tomanPayments';
+import { createWalletPayment, getWalletPayment, refreshWalletPayment, isOrderId, isTomanGatewayUrl, validTomanAmount, makeWalletRequestKey, walletPaymentOutcome, createSubscriptionPayment, getSubscriptionPayment, refreshSubscriptionPayment, validSubscriptionPurchase, subscriptionPaymentOutcome, createContentPayment, getContentPayment, refreshContentPayment, validContentPurchase, contentPaymentOutcome, sortedTrackIds } from '../services/tomanPayments';
 
 const wallet = {
     purpose: 'wallet', pendingKey: 'Wallet payment is awaiting confirmation.',
@@ -19,7 +19,19 @@ const subscription = {
     fields: purchase => ({ subscription_id: Number(purchase?.subscription_id), amount_toman: Number(purchase?.amount_toman) }),
     outcome: subscriptionPaymentOutcome,
 };
-const configs = { wallet, subscription };
+const contentConfig = purpose => ({
+    purpose, pendingKey: 'Content payment is awaiting confirmation.',
+    errorKey: 'Could not check content payment. Please try again.',
+    reviewKey: 'Content payment requires support review.',
+    create: createContentPayment, get: getContentPayment, refresh: refreshContentPayment,
+    valid: record => record?.purpose === purpose && validContentPurchase(record),
+    fields: purchase => ({
+        purpose, amount_toman: Number(purchase?.amount_toman),
+        ...(purpose === 'file_purchase' ? { file_id: Number(purchase?.file_id) } : { track_ids: sortedTrackIds(purchase?.track_ids) }),
+    }),
+    outcome: contentPaymentOutcome,
+});
+const configs = { wallet, subscription, file_purchase: contentConfig('file_purchase'), album_cart: contentConfig('album_cart') };
 const errorKey = (error, config) => {
     if (error?.response?.status === 503 && error?.response?.data?.code === 'gateway_unavailable') return 'Toman payment is currently unavailable.';
     if (error?.response?.status === 429) return 'Too many requests. Please try again shortly.';
@@ -27,14 +39,15 @@ const errorKey = (error, config) => {
     return config.errorKey;
 };
 
-export default function useTomanCheckout(purpose, token, userId, locale, onPaid) {
+export default function useTomanCheckout(purpose, token, userId, locale, onPaid, fileId = null) {
     const config = configs[purpose];
     const pendingKey = config.pendingKey;
+    const reviewKey = config.reviewKey || 'Subscription payment requires support review.';
     const [restoreAttempt, setRestoreAttempt] = useState(0);
     const scope = useMemo(() => ({
-        token, key: userId == null ? null : `toman-${purpose}-pending-v1:${userId}`,
+        token, key: userId == null || (purpose === 'file_purchase' && !fileId) ? null : `toman-${purpose}-pending-v1:${userId}${purpose === 'file_purchase' ? ':' + fileId : ''}`,
         record: null, working: false, restored: false, disposed: false, lastReconcileAt: 0,
-    }), [purpose, token, userId, restoreAttempt]);
+    }), [purpose, token, userId, restoreAttempt, fileId]);
     const currentScope = useRef(scope);
     currentScope.current = scope;
     const paidRef = useRef(onPaid);
@@ -71,20 +84,22 @@ export default function useTomanCheckout(purpose, token, userId, locale, onPaid)
         }
         const updated = { ...record, order_id: payment.order_id };
         if (!await save(updated)) return null;
-        publish({ message: outcome === 'review' ? 'Subscription payment requires support review.' : pendingKey });
+        publish({ message: outcome === 'review' ? reviewKey : pendingKey });
         return payment;
-    }, [active, publish, save, config, pendingKey]);
+    }, [active, publish, save, config, pendingKey, reviewKey]);
 
     const loadPayment = useCallback(async (record, reconcile) => {
         let payment;
         try {
             const payload = { amount_toman: record.amount_toman, request_key: record.request_key, locale: record.locale };
             if (purpose === 'subscription') payload.subscription_id = record.subscription_id;
+            if (purpose === 'file_purchase') Object.assign(payload, { purpose, file_id: record.file_id });
+            if (purpose === 'album_cart') Object.assign(payload, { purpose, track_ids: record.track_ids });
             payment = record.order_id
                 ? await config.get(scope.token, record.order_id)
                 : await config.create(scope.token, payload);
         } catch (error) {
-            if (purpose !== 'subscription' || record.order_id || error?.response?.status !== 409) throw error;
+            if (purpose === 'wallet' || record.order_id || error?.response?.status !== 409) throw error;
             const data = error.response.data;
             if (data?.code === 'subscription_payment_pending' && isOrderId(data.payment?.order_id)
                 && validSubscriptionPurchase(data.payment)) {
@@ -96,7 +111,21 @@ export default function useTomanCheckout(purpose, token, userId, locale, onPaid)
                 await apply(data.payment, previous);
                 return null;
             }
+            if (data?.code === 'content_payment_pending' && isOrderId(data.payment?.order_id)
+                && config.valid(data.payment)) {
+                const previous = { ...record, order_id: data.payment.order_id, ...config.fields(data.payment) };
+                if (purpose === 'file_purchase' && previous.file_id !== record.file_id) throw new Error('Wrong file order');
+                if (purpose === 'album_cart' && JSON.stringify(previous.track_ids) !== JSON.stringify(record.track_ids)) throw new Error('Wrong cart order');
+                if (!await save(previous)) return null;
+                await apply(data.payment, previous);
+                return null;
+            }
             const known = {
+                content_payment_pending: 'An overlapping content payment is pending. Check the original order.',
+                content_price_changed: 'Content price or cart changed. Refresh and try again.',
+                content_cart_changed: 'Content price or cart changed. Refresh and try again.',
+                content_already_owned: 'You have already purchased this file.',
+                content_unavailable: 'This content is not available for Toman payment.',
                 active_subscription: 'You have an active subscription and cannot purchase a new one.',
                 subscription_price_changed: 'Subscription price changed. Refresh the plans and try again.',
                 request_mismatch: 'The payment encountered an error.',
@@ -145,6 +174,10 @@ export default function useTomanCheckout(purpose, token, userId, locale, onPaid)
                     }
                     scope.record = { ...stored, amount_toman: Number(stored.amount_toman) };
                     if (purpose === 'subscription') scope.record.subscription_id = Number(stored.subscription_id);
+                    if (purpose === 'file_purchase' || purpose === 'album_cart') {
+                        Object.assign(scope.record, config.fields(stored));
+                        if (purpose === 'file_purchase' && scope.record.file_id !== Number(fileId)) throw new Error('Wrong saved file');
+                    }
                 }
                 scope.restored = true;
                 publish({ ready: true, pending: scope.record, message: scope.record ? pendingKey : '' });
@@ -173,7 +206,7 @@ export default function useTomanCheckout(purpose, token, userId, locale, onPaid)
             link.remove();
             clearInterval(timer);
         };
-    }, [scope, active, publish, check, config, pendingKey, purpose]);
+    }, [scope, active, publish, check, config, pendingKey, purpose, fileId]);
 
     const pay = useCallback(async amount => {
         if (!active() || !scope.restored || scope.working || !scope.key || !scope.token) return;
@@ -183,7 +216,7 @@ export default function useTomanCheckout(purpose, token, userId, locale, onPaid)
             const existing = scope.record;
             if (!existing) {
                 const fields = config.fields(amount);
-                if (!config.valid(fields)) return;
+                if (!config.valid(fields) || (purpose === 'file_purchase' && fields.file_id !== Number(fileId))) return;
                 const record = { request_key: makeWalletRequestKey(), ...fields, locale: ['fa','en','ar','ckb','tr'].includes(locale) ? locale : 'fa' };
                 if (!await save(record)) return;
             }
@@ -192,7 +225,7 @@ export default function useTomanCheckout(purpose, token, userId, locale, onPaid)
             if (result.status === 'pending' && isTomanGatewayUrl(result.gateway_url)) {
                 await Linking.openURL(result.gateway_url);
             } else {
-                publish({ message: result.status === 'review' ? 'Subscription payment requires support review.' : pendingKey });
+                publish({ message: result.status === 'review' ? reviewKey : pendingKey });
             }
         } catch (error) {
             publish({ message: errorKey(error, config) });
@@ -200,7 +233,7 @@ export default function useTomanCheckout(purpose, token, userId, locale, onPaid)
             scope.working = false;
             publish({ loading: false });
         }
-    }, [active, loadPayment, locale, publish, save, scope, config, pendingKey]);
+    }, [active, loadPayment, locale, publish, save, scope, config, pendingKey, reviewKey, purpose, fileId]);
 
     const visibleState = state.scope === scope ? state : { ready: false, loading: false, pending: null, message: '' };
     return { ...visibleState, pay, check, retryRestore: () => setRestoreAttempt(value => value + 1) };

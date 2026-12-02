@@ -63,3 +63,31 @@ export const subscriptionPaymentOutcome = (payment, record) => {
     const outcome = walletPaymentOutcome(payment, record);
     return payment.status === 'review' ? 'review' : outcome;
 };
+
+
+export const createContentPayment = async (token, payload) =>
+    (await axios.post(`${uri}/toman/content/payments`, payload, authorized(token))).data;
+export const getContentPayment = async (token, order) =>
+    (await axios.get(`${uri}/toman/content/payments/${encodeURIComponent(order)}`, authorized(token))).data;
+export const refreshContentPayment = async (token, order) =>
+    (await axios.post(`${uri}/toman/content/payments/${encodeURIComponent(order)}/refresh`, {}, authorized(token))).data;
+
+const validId = value => Number.isSafeInteger(Number(value)) && Number(value) > 0;
+const validAmount = value => validId(value) && Number(value) <= 100000000;
+export const sortedTrackIds = ids => Array.isArray(ids) ? ids.map(Number).sort((a,b) => a-b) : [];
+export const validContentPurchase = value => validAmount(value?.amount_toman) && (
+    value?.purpose === 'file_purchase' ? validId(value.file_id) :
+    value?.purpose === 'album_cart' && Array.isArray(value.track_ids) && value.track_ids.length > 0
+        && value.track_ids.length <= 200 && value.track_ids.every(validId)
+        && new Set(value.track_ids.map(Number)).size === value.track_ids.length
+);
+
+export const contentPaymentOutcome = (payment, record) => {
+    if (!validContentPurchase(payment) || payment.purpose !== record.purpose ||
+        (record.purpose === 'file_purchase' ? Number(payment.file_id) !== record.file_id :
+            JSON.stringify(sortedTrackIds(payment.track_ids)) !== JSON.stringify(sortedTrackIds(record.track_ids)))) {
+        throw new Error('Invalid content payment response');
+    }
+    const result = walletPaymentOutcome(payment, record);
+    return payment.status === 'review' ? 'review' : result;
+};

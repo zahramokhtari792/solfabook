@@ -16,9 +16,10 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { fetchUser } from '../../slices/userSlice';
 import PaymentModal from '../../components/PaymentModal';
 import { useCryptoCheckout } from '../../hooks/useCryptoCheckout';
+import useTomanCheckout from '../../hooks/useTomanCheckout';
+import TomanContentPaymentStatus from '../../components/TomanContentPaymentStatus';
 import { getCryptoSettings } from '../../services/cryptoPayments';
 import { queryClient } from '../../lib/queryClient';
-import * as Linking from "expo-linking";
 
 const AlbumCart = () => {
     const navigation = useNavigation()
@@ -54,44 +55,17 @@ const AlbumCart = () => {
         dispatch(fetchUser(userToken));
         navigation.navigate('MainLayout', { screen: 'MyLibrary', params: { screen: 'MyAlbum' } });
     });
-    const handleRedirect = (event) => {
-        const { queryParams } = Linking.parse(event?.url);
-        console.log(queryParams);
-
-        if (queryParams?.status == 'OK' && queryParams?.type == 'cart_pay') {
-            refreshPurchasedAlbums();
-            fetchAlbumCarts()
-            showToastOrAlert(t("Payment was successful."))
-            navigation.navigate('MainLayout', { screen: 'MyLibrary', params: { screen: 'MyAlbum' } })
-        } else if (queryParams?.status == 'NOK' && queryParams?.type == 'cart_pay') {
-            showToastOrAlert(t('The payment encountered an error.'))
-        }
-    }
-
-
-    const redirectUrl = Linking.createURL("/?");
+    const checkout = useTomanCheckout('album_cart', userToken, user?.id, lang, () => {
+        refreshPurchasedAlbums();
+        fetchAlbumCarts();
+        dispatch(fetchUser(userToken));
+        showToastOrAlert(t('Payment was successful.'));
+        if (navigation.isFocused()) navigation.navigate('MainLayout', { screen: 'MyLibrary', params: { screen: 'MyAlbum' } });
+    });
     const gatewayAlbumCartPayment = async () => {
-        try {
-            let result = await Linking.openURL(`${uri}/gatewayAlbumCartPayment?linkingUri=${redirectUrl}&user_id=${user?.id}`);
-            let redirectData;
-            if (result.url) {
-                redirectData = Linking.parse(result.url);
-            }
-        } catch (error) {
-            setLoader(false);
-        } finally {
-            setLoader(false)
-        }
-    }
-    useFocusEffect(
-        React.useCallback(() => {
-            const subscription = Linking.addEventListener('url', handleRedirect);
-
-            return () => {
-                subscription.remove();
-            };
-        }, [handleRedirect])
-    );
+        if (!checkout.ready || checkout.loading || checkout.pending) return;
+        await checkout.pay({ track_ids: data.map(item => item.file_gallery_id), amount_toman: totalPrice() });
+    };
     const dispatch = useDispatch()
     const fetchAlbumCarts = () => {
         axios.get(`${uri}/fetchAlbumCarts`, { headers: { 'Accept': 'application/json', 'Authorization': `Bearer ${userToken}` } })
@@ -158,6 +132,7 @@ const AlbumCart = () => {
     }
     return (
         <SafeAreaView style={NewStyles.container} edges={{ top: 'off', bottom: 'additive' }}>
+            <TomanContentPaymentStatus checkout={checkout} />
             <FlatList
                 refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => {
                     setRefreshing(true)
@@ -205,13 +180,13 @@ const AlbumCart = () => {
                 {!hasCommonPaymentMethod && <Text style={[NewStyles.text3, { marginTop: 8, marginBottom: 4, textAlign: 'center' }]}>{t('No common payment method for selected tracks.')}</Text>}
                 {allTracksHaveUsdtPrice && !allTracksHaveTomanPrice && !cryptoEnabled && <Text style={[NewStyles.text3, { marginTop: 8, marginBottom: 4, textAlign: 'center' }]}>{t('Crypto payment unavailable')}</Text>}
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between' }}>
-                    {canPayWithToman && <View style={{ flexGrow: 1, flexBasis: 0, minWidth: 96 }}>
+                    {canPayWithToman && !checkout.pending && <View style={{ flexGrow: 1, flexBasis: 0, minWidth: 96 }}>
                         <Button title={t('Wallet payment')} customStyle={{ marginVertical: 8, paddingHorizontal: 4 }} textStyle={{ fontSize: 11, lineHeight: 15, textAlign: 'center', flexShrink: 1 }} onPress={walletPayment} loading={paymentLoader} />
                     </View>}
-                    {canPayWithToman && <View style={{ flexGrow: 1, flexBasis: 0, minWidth: 96 }}>
-                        <Button title={t('Gateway payment')} customStyle={{ marginVertical: 8, paddingHorizontal: 4 }} textStyle={{ fontSize: 11, lineHeight: 15, textAlign: 'center', flexShrink: 1 }} onPress={gatewayAlbumCartPayment} />
+                    {canPayWithToman && !checkout.pending && <View style={{ flexGrow: 1, flexBasis: 0, minWidth: 96 }}>
+                        <Button title={t('Gateway payment')} customStyle={{ marginVertical: 8, paddingHorizontal: 4 }} textStyle={{ fontSize: 11, lineHeight: 15, textAlign: 'center', flexShrink: 1 }} onPress={gatewayAlbumCartPayment} loading={checkout.loading || !checkout.ready} />
                     </View>}
-                    {canPayWithCrypto && <View style={{ flexGrow: 1, flexBasis: 0, minWidth: 96 }}>
+                    {canPayWithCrypto && !checkout.pending && <View style={{ flexGrow: 1, flexBasis: 0, minWidth: 96 }}>
                         <Button title={t('Pay directly with crypto')} customStyle={{ marginVertical: 8, paddingHorizontal: 4 }} textStyle={{ fontSize: 11, lineHeight: 15, textAlign: 'center', flexShrink: 1 }} onPress={() => payWithCrypto({ album_cart: true })} />
                     </View>}
                 </View>
