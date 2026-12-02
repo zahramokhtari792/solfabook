@@ -146,7 +146,7 @@ const AlbumDetail = ({ route, navigation }) => {
     const walletPayment = () => {
         setPayModal(false)
         setLoader(true)
-        axios.post(`${uri}/walletPayment`, { file_id: fileId }, { headers: { 'Accept': 'application/json', 'Authorization': `Bearer ${userToken}` } })
+        axios.post(`${uri}/walletPayment`, { file_id: fileId, amount_toman: Number(finalPrice) }, { headers: { 'Accept': 'application/json', 'Authorization': `Bearer ${userToken}` } })
             .then((res) => {
                 queryClient.invalidateQueries({ queryKey: ['my-albums'] });
                 console.log(res?.data);

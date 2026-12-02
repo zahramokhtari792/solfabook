@@ -79,6 +79,7 @@ const Subscription = ({ navigation }) => {
         setLoading(true)
         axios.post(`${uri}/subscription_buy_wallet`, {
             subscriptionId: subscriptionId,
+            amount_toman: Number(purchase.amount_toman),
         }, { headers: { 'Accept': 'application/json', 'Authorization': `Bearer ${token}` } })
             .then((res) => {
                 showToastOrAlert(t(`${res?.data?.message}`))
