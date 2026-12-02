@@ -35,7 +35,10 @@ const AlbumCart = () => {
     const [fileGalleryId, setFileGalleryId] = useState()
     const [cryptoEnabled, setCryptoEnabled] = useState(false)
     const allTracksHaveTomanPrice = data.length > 0 && data.every(item => Number(item?.file_gallery?.discounted_price ?? item?.file_gallery?.price) > 0);
-    const allTracksHaveUsdtPrice = data.length > 0 && data.every(item => Number(item?.file_gallery?.usdt_price) > 0)
+    const allTracksHaveUsdtPrice = data.length > 0 && data.every(item => Number(item?.file_gallery?.usdt_price) > 0);
+    const canPayWithToman = allTracksHaveTomanPrice;
+    const canPayWithCrypto = cryptoEnabled && allTracksHaveUsdtPrice;
+    const hasCommonPaymentMethod = canPayWithToman || canPayWithCrypto;
     useEffect(() => { getCryptoSettings().then(settings => setCryptoEnabled(Boolean(settings?.enabled))).catch(() => setCryptoEnabled(false)); }, [])
     const { payWithCrypto } = useCryptoCheckout(userToken, () => {
         fetchAlbumCarts();
@@ -188,26 +191,16 @@ const AlbumCart = () => {
             {data?.length > 0 && <View style={{ width: '100%', backgroundColor: themeColor1.bgColor(0.1), paddingHorizontal: '5%', paddingTop: 20 }}>
                 {allTracksHaveTomanPrice && <Text style={NewStyles.title10}>{t("Total price")}: {formatPrice(totalPrice())} {t("currency unit")}</Text>}
                 {allTracksHaveUsdtPrice && <Text style={NewStyles.title10}>{t('USDT total')}: {data.reduce((sum, item) => sum + Number(item.file_gallery.usdt_price), 0).toFixed(2)} USDT</Text>}
-                <View style={[NewStyles.row, { gap: 10, }]}>
-                    {allTracksHaveTomanPrice && <View style={{ flex: 1 }}>
-                        <Button
-                            title={t('Wallet payment')}
-                            onPress={() => {
-                                walletPayment()
-                            }}
-                            loading={paymentLoader}
-                        />
+                {!hasCommonPaymentMethod && <Text style={[NewStyles.text3, { marginTop: 8, marginBottom: 4, textAlign: 'center' }]}>{t('No common payment method for selected tracks.')}</Text>}
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between' }}>
+                    {canPayWithToman && <View style={{ flexGrow: 1, flexBasis: 0, minWidth: 96 }}>
+                        <Button title={t('Wallet payment')} customStyle={{ marginVertical: 8, paddingHorizontal: 4 }} textStyle={{ fontSize: 11, lineHeight: 15, textAlign: 'center', flexShrink: 1 }} onPress={walletPayment} loading={paymentLoader} />
                     </View>}
-                    {allTracksHaveTomanPrice && totalPrice() > 0 && <View style={{ flex: 1 }}>
-                        <Button
-                            title={t('Gateway payment')}
-                            onPress={() => {
-                                gatewayAlbumCartPayment()
-                            }}
-                        />
+                    {canPayWithToman && <View style={{ flexGrow: 1, flexBasis: 0, minWidth: 96 }}>
+                        <Button title={t('Gateway payment')} customStyle={{ marginVertical: 8, paddingHorizontal: 4 }} textStyle={{ fontSize: 11, lineHeight: 15, textAlign: 'center', flexShrink: 1 }} onPress={gatewayAlbumCartPayment} />
                     </View>}
-                    {cryptoEnabled && allTracksHaveUsdtPrice && <View style={{ flex: 1 }}>
-                        <Button title={t('Pay directly with crypto')} onPress={() => payWithCrypto({ album_cart: true })} />
+                    {canPayWithCrypto && <View style={{ flexGrow: 1, flexBasis: 0, minWidth: 96 }}>
+                        <Button title={t('Pay directly with crypto')} customStyle={{ marginVertical: 8, paddingHorizontal: 4 }} textStyle={{ fontSize: 11, lineHeight: 15, textAlign: 'center', flexShrink: 1 }} onPress={() => payWithCrypto({ album_cart: true })} />
                     </View>}
                 </View>
             </View>}
