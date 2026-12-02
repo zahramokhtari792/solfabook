@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import Video from 'react-native-video';
 import axios from 'axios';
@@ -13,6 +13,7 @@ import { useLoginModal } from '../context/LoginProvider';
 import { mainUri, uri } from '../services/URL';
 import { formatDateTime } from '../helpers/Common';
 import { useGlobalAudio } from '../providers/GlobalAudioProvider';
+import { createRewardedProgress, retryRewardedRequest, rewardedErrorDetails, wait } from '../services/rewardedAdPlayback';
 
 export default function RewardedAdPanel({ onRewardGranted }) {
     const { colors } = useAppTheme();
@@ -31,11 +32,17 @@ export default function RewardedAdPanel({ onRewardGranted }) {
     }, [session?.id, pausePlayback]);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState('');
-    const lastHeartbeatPosition = useRef(-10);
-    const heartbeatPending = useRef(false);
-    const completing = useRef(false);
-    const cancelRef = useRef(false);
-    const auth = { headers: { Accept: 'application/json', Authorization: `Bearer ${token}` } };
+    const activeSessionRef = useRef(null);
+    const startingRef = useRef(false);
+    const videoSource = useMemo(() => session ? { uri: session.advertisement.video_url } : null, [session]);
+    const auth = { headers: { Accept: 'application/json', Authorization: `Bearer ${token}` }, timeout: 15000 };
+    const reportError = (error, stage) => {
+        const details = rewardedErrorDetails(error, stage);
+        console.warn('[RewardedAds]', { stage: details.stage, status: details.status, reason: details.reason });
+        setMessage(details.message);
+        setErrorCode(details.status ? `${stage.toUpperCase()}-${details.status}` : null);
+    };
+    const [errorCode, setErrorCode] = useState(null);
 
     const loadStatus = useCallback(async () => {
         const requestId = ++statusRequestId.current;
@@ -52,7 +59,7 @@ export default function RewardedAdPanel({ onRewardGranted }) {
         } catch (error) {
             if (requestId !== statusRequestId.current) return;
             setStatus(null);
-            setMessage("Could not load ad availability. Check your internet connection.");
+            setMessage(previous => previous || "Could not load ad availability. Check your internet connection.");
         }
     }, [token]);
 
@@ -72,102 +79,120 @@ export default function RewardedAdPanel({ onRewardGranted }) {
         };
     }, [loadStatus, session]));
 
-    const endSession = (shouldCancel = true) => {
-        if (shouldCancel && session?.id && session?.session_token) {
-            axios.post(`${uri}/rewarded-ads/${session.id}/cancel`, {
-                session_token: session.session_token,
-            }, auth).catch(() => {});
+    const endSession = (view, shouldCancel = true) => {
+        if (!view || activeSessionRef.current !== view) return;
+        activeSessionRef.current = null;
+        view.closed = true;
+        if (shouldCancel) {
+            axios.post(`${uri}/rewarded-ads/${view.id}/cancel`, {
+                session_token: view.session_token,
+            }, view.auth).catch(() => {});
         }
-        cancelRef.current = true;
-        completing.current = false;
-        heartbeatPending.current = false;
         setSession(null);
         setBusy(false);
         loadStatus();
     };
 
+    const cancelSession = () => {
+        const view = activeSessionRef.current;
+        // A completed view may already be committed by the server.
+        if (view?.completing) return;
+        endSession(view);
+    };
+
     useEffect(() => {
         const sub = AppState.addEventListener('change', next => {
-            // Background play must never qualify as a rewarded view.
-            if (next !== 'active' && session) {
+            const view = activeSessionRef.current;
+            if (next !== 'active' && view && !view.completing) {
                 setMessage("The advertisement stopped. Watch the video again from the beginning to activate your free subscription.");
-                endSession();
+                endSession(view);
             }
         });
         return () => sub.remove();
     }, [session]);
 
     const start = async () => {
-        if (!token || busy || session) return;
+        if (!token || startingRef.current || activeSessionRef.current) return;
+        startingRef.current = true;
         setBusy(true);
         setMessage('');
+        setErrorCode(null);
         try {
             const { data } = await axios.post(`${uri}/rewarded-ads/start`, {}, auth);
-            cancelRef.current = false;
-            lastHeartbeatPosition.current = -10;
-            completing.current = false;
-            heartbeatPending.current = false;
-            setSession({ ...data, id: data.session_id });
+            const view = { ...data, id: data.session_id, auth, closed: false, completing: false,
+                startedAt: Date.now(), duration: 0, position: 0, progress: null };
+            const active = () => activeSessionRef.current === view && !view.closed;
+            view.progress = createRewardedProgress(second => retryRewardedRequest(() =>
+                axios.post(`${uri}/rewarded-ads/${view.id}/heartbeat`, {
+                    session_token: view.session_token, position_seconds: second,
+                }, view.auth), active), active);
+            activeSessionRef.current = view;
+            setSession(view);
         } catch (error) {
-            setMessage(error?.response?.status === 429
-                ? "Too many requests. Please try again shortly."
-                : "The advertisement cannot be started right now. Please try again.");
+            reportError(error, 'start');
             loadStatus();
-        } finally { setBusy(false); }
+        } finally {
+            startingRef.current = false;
+            setBusy(false);
+        }
     };
 
-    const sendHeartbeat = async (position, force = false) => {
-        if (!session || cancelRef.current || heartbeatPending.current) return false;
-        const second = Math.max(0, Math.floor(position));
-        if (!force && second - lastHeartbeatPosition.current < 5) return true;
-        heartbeatPending.current = true;
+    const onVideoLoad = ({ duration }) => {
+        const view = activeSessionRef.current;
+        if (view && Number.isFinite(duration) && duration > 0) view.duration = duration;
+    };
+
+    const sendHeartbeat = async ({ currentTime }) => {
+        const view = activeSessionRef.current;
+        if (!view || view.completing || view.closed || !Number.isFinite(currentTime)) return;
+        view.position = Math.max(view.position, currentTime);
         try {
-            await axios.post(`${uri}/rewarded-ads/${session.id}/heartbeat`, {
-                session_token: session.session_token,
-                position_seconds: second,
-            }, auth);
-            lastHeartbeatPosition.current = second;
-            return true;
+            await view.progress.report(view.position);
         } catch (error) {
-            setMessage("Could not record playback progress. Please try again.");
-            endSession();
-            return false;
-        } finally { heartbeatPending.current = false; }
+            if (activeSessionRef.current !== view || view.completing) return;
+            reportError(error, 'heartbeat');
+            endSession(view);
+        }
     };
 
     const complete = async () => {
-        if (!session || completing.current || cancelRef.current) return;
-        completing.current = true;
+        const view = activeSessionRef.current;
+        if (!view || view.closed || view.completing) return;
+        view.completing = true;
         setBusy(true);
         let confirmedByServer = false;
+        let stage = 'heartbeat';
         try {
-            // Wait for a preceding heartbeat so final progress is not lost.
-            const started = Date.now();
-            while (heartbeatPending.current && Date.now() - started < 5000) {
-                await new Promise(resolve => setTimeout(resolve, 100));
+            const expected = Number(view.advertisement.duration_seconds);
+            // onEnd is the native end-of-media event. Use actual loaded duration
+            // rather than inventing the configured duration as playback progress.
+            const actual = Math.max(view.duration, view.position);
+            if (!(expected > 0) || !(actual > 0) || Math.abs(actual - expected) > 2) {
+                setMessage("The advertisement duration does not match the video. Please contact support.");
+                console.warn('[RewardedAds] duration mismatch', { advertisementId: view.advertisement.id, expected, actual });
+                return;
             }
-            const progressRecorded = await sendHeartbeat(session.advertisement.duration_seconds, true);
-            if (!progressRecorded || cancelRef.current) throw new Error('Playback progress was not confirmed');
-            const { data } = await axios.post(`${uri}/rewarded-ads/${session.id}/complete`, {
-                session_token: session.session_token,
-            }, auth);
+            const recorded = await view.progress.report(Math.floor(actual), true);
+            if (!recorded || activeSessionRef.current !== view) return;
+            stage = 'complete';
+            // The server measures elapsed time and the admin duration is rounded
+            // to seconds. Wait for the remaining fraction, not a second view.
+            const remaining = expected * 1000 - (Date.now() - view.startedAt);
+            if (remaining > 0 && remaining <= 3000) await wait(remaining + 250);
+            const { data } = await retryRewardedRequest(() =>
+                axios.post(`${uri}/rewarded-ads/${view.id}/complete`, {
+                    session_token: view.session_token,
+                }, view.auth), () => activeSessionRef.current === view && !view.closed);
+            if (data?.success !== true) throw new Error('Reward was not confirmed');
             confirmedByServer = true;
             setStatus(data.status);
             setMessage("Your free subscription is active with all features.");
-            // Refresh feature flags and persist the reward's exact offline expiry.
             await dispatch(fetchUser(token));
             onRewardGranted?.();
         } catch (error) {
-            if (!confirmedByServer) {
-                const errorMessage = error?.response?.status === 429
-                    ? "Too many requests. Please try again shortly."
-                    : "The server could not confirm the complete view. Please try again.";
-                setMessage(errorMessage);
-            }
+            if (!confirmedByServer && activeSessionRef.current === view) reportError(error, stage);
         } finally {
-            // A failed completion must cancel the server session. A confirmed
-            // reward must not be cancelled even if a UI callback fails.
-            endSession(!confirmedByServer);
+            endSession(view, !confirmedByServer);
         }
     };
 
@@ -175,7 +200,7 @@ export default function RewardedAdPanel({ onRewardGranted }) {
     // Keep an already-started video mounted until it finishes or is cancelled.
     const canShowOffer = !!status?.enabled && !!status?.has_available_ad
         && (!token || status?.can_watch === true);
-    if (!session && !canShowOffer) return null;
+    if (!session && !canShowOffer && !message) return null;
 
     return (
         <View style={[styles.panel, { backgroundColor: colors.optionSurface || colors.surface, borderColor: colors.border || '#ddd2c4' }]}>
@@ -189,7 +214,7 @@ export default function RewardedAdPanel({ onRewardGranted }) {
             {!!status?.enabled && !token && (
                 <Text style={[styles.message, { color: colors.text, fontFamily }]}>{t("Sign in first to activate your free subscription.")}</Text>
             )}
-            {!!message && <Text accessibilityRole="alert" style={[styles.message, { color: colors.text, fontFamily }]}>{t(message)}</Text>}
+            {!!message && <Text accessibilityRole="alert" style={[styles.message, { color: colors.text, fontFamily }]}>{t(message)}{errorCode ? ` (${errorCode})` : ''}</Text>}
             {!!status?.enabled && ((!!token && status.can_watch) || (!token && status.has_available_ad)) && <Pressable accessibilityRole="button" onPress={!token ? showModal : start} disabled={busy}
                 style={[styles.action, { backgroundColor: colors.primary || '#961D5A' }]}>
                 {busy ? <ActivityIndicator color="#fff" /> : <Text style={[styles.actionText, { fontFamily }]}>{t(!token ? "Sign in and activate free subscription" : "Watch a video and activate subscription")}</Text>}
@@ -197,24 +222,31 @@ export default function RewardedAdPanel({ onRewardGranted }) {
             <Pressable accessibilityRole="link" onPress={() => Linking.openURL(`${mainUri}/advertise`)} style={styles.requestLink}>
                 <Text style={[styles.requestText, { color: colors.text, fontFamily }]}>{t("Advertise your business")}</Text>
             </Pressable>
-            <Modal visible={!!session} animationType="fade" onRequestClose={endSession} presentationStyle="fullScreen">
+            <Modal visible={!!session} animationType="fade" onRequestClose={cancelSession} presentationStyle="fullScreen">
                 <View style={styles.videoPage}>
                     {session && <>
                         <Text style={[styles.videoTitle, { fontFamily }]}>{session.advertisement?.title || t("Advertisement")}</Text>
                         <Video
-                            source={{ uri: session.advertisement.video_url }}
+                            source={videoSource}
                             style={styles.video}
                             controls={false}
                             paused={false}
                             repeat={false}
                             resizeMode="contain"
                             progressUpdateInterval={1000}
-                            onProgress={({ currentTime }) => sendHeartbeat(currentTime)}
+                            onLoad={onVideoLoad}
+                            onProgress={sendHeartbeat}
                             onEnd={complete}
-                            onError={() => { setMessage("The video could not be played."); endSession(); }}
+                            onError={() => {
+                                const view = activeSessionRef.current;
+                                if (!view || view.completing) return;
+                                setMessage("The video could not be played.");
+                                console.warn('[RewardedAds] video playback failed');
+                                endSession(view);
+                            }}
                         />
-                        <Text style={[styles.videoHint, { fontFamily }]}>{t("Watch the entire video to activate your free subscription.")}</Text>
-                        <Pressable accessibilityRole="button" onPress={endSession} style={styles.close}>
+                        <Text style={[styles.videoHint, { fontFamily }]}>{t(busy ? "Verifying advertisement viewing..." : "Watch the entire video to activate your free subscription.")}</Text>
+                        <Pressable accessibilityRole="button" onPress={cancelSession} disabled={busy} style={styles.close}>
                             <Text style={[styles.closeText, { fontFamily }]}>{t("Exit without activating subscription")}</Text>
                         </Pressable>
                     </>}
