@@ -12,6 +12,9 @@ import Video from 'react-native-video';
 import { resolveDlUrl } from '../services/URL';
 import { getPodcastDetails, registerPodcastPlay } from '../services/radioApi';
 import store from '../store';
+import { useInternetStatus } from '../hooks/useInternetStatus';
+import { getDownloadedPodcast } from '../services/podcastDownloads';
+import { subscribeOfflineMediaPurge } from '../services/offlineSubscription';
 
 const GlobalAudioContext = createContext(null);
 const PodcastPlayCountContext = createContext({});
@@ -53,6 +56,7 @@ function confirmedPlayCount(previous, incoming) {
 }
 
 export const GlobalAudioProvider = ({ children }) => {
+    const online = useInternetStatus();
     // There is exactly one native audio engine for every app audio source.
     const engineRef = useRef(null);
     const currentMediaRef = useRef(null);
@@ -121,7 +125,9 @@ export const GlobalAudioProvider = ({ children }) => {
     }, []);
 
     const playPodcast = useCallback((podcast, options = {}) => {
-        const audioUrl = resolveDlUrl(podcast?.audio_url);
+        const localAudioUri = String(podcast?.local_audio_uri || '').trim();
+        const isOfflineFile = /^file:\/\//i.test(localAudioUri);
+        const audioUrl = isOfflineFile ? localAudioUri : resolveDlUrl(podcast?.audio_url);
         if (!podcast?.id || !audioUrl) return false;
 
         const previousId = currentPodcastRef.current?.id;
@@ -131,6 +137,7 @@ export const GlobalAudioProvider = ({ children }) => {
             id: nextPodcast.id,
             title: nextPodcast.title || '',
             podcast: nextPodcast,
+            isOffline: isOfflineFile,
             ownerId: null,
             maxDurationSeconds: null,
         };
@@ -375,6 +382,11 @@ export const GlobalAudioProvider = ({ children }) => {
         stopPlayback();
     }, [stopPlayback]);
 
+    useEffect(() => subscribeOfflineMediaPurge(() => {
+        const media = currentMediaRef.current;
+        if (media?.type === 'podcast' && media.isOffline) stopPlayback();
+    }), [stopPlayback]);
+
     const registerLibraryOwner = useCallback((ownerId, onInactive) => {
         if (!ownerId) return () => {};
         ownerCallbacksRef.current.set(ownerId, onInactive);
@@ -471,7 +483,7 @@ export const GlobalAudioProvider = ({ children }) => {
     // Buffering, seeking and pause/resume reuse the same key.
     const registerConfirmedPodcastPlay = useCallback(eventSource => {
         const media = currentMediaRef.current;
-        if (media?.type !== 'podcast' || sourceRef.current !== eventSource) return;
+        if (media?.type !== 'podcast' || sourceRef.current !== eventSource || !online) return;
 
         let session = playSessionRef.current;
         if (!session || session.source !== eventSource) {
@@ -518,7 +530,7 @@ export const GlobalAudioProvider = ({ children }) => {
         }).finally(() => {
             session.pending = false;
         });
-    }, []);
+    }, [online]);
 
     // Native media-session commands (lock screen, notification and headset)
     // can change playback without going through togglePlayback().
@@ -557,11 +569,15 @@ export const GlobalAudioProvider = ({ children }) => {
 
         const controller = new AbortController();
         autoNextRef.current = controller;
-        getPodcastDetails({
-            podcastId: nextId,
-            token: store.getState()?.auth?.token,
-            signal: controller.signal,
-        }).then(next => {
+        const nextPodcastRequest = online
+            ? getPodcastDetails({
+                podcastId: nextId,
+                token: store.getState()?.auth?.token,
+                signal: controller.signal,
+            })
+            : getDownloadedPodcast(nextId);
+
+        nextPodcastRequest.then(next => {
             if (controller.signal.aborted || autoNextRef.current !== controller
                 || sourceRef.current !== eventSource
                 || currentMediaRef.current?.type !== 'podcast'
@@ -578,7 +594,7 @@ export const GlobalAudioProvider = ({ children }) => {
         }).finally(() => {
             if (autoNextRef.current === controller) autoNextRef.current = null;
         });
-    }, [notifyOwnerInactive, playPodcast]);
+    }, [notifyOwnerInactive, online, playPodcast]);
 
     const handleError = useCallback(error => {
         const media = currentMediaRef.current;
@@ -670,7 +686,7 @@ export const GlobalAudioProvider = ({ children }) => {
                                     ? (currentPodcast?.series?.title || 'Solfacast')
                                     : (currentMedia.track?.album_title || currentMedia.track?.collection_title || undefined),
                                 imageUri: currentMedia.type === 'podcast'
-                                    ? (resolveDlUrl(currentPodcast?.image_url) || undefined)
+                                    ? (currentPodcast?.local_image_uri || resolveDlUrl(currentPodcast?.image_url) || undefined)
                                     : (resolveDlUrl(currentMedia.artworkUri || currentMedia.track?.image_url || currentMedia.track?.image_path || currentMedia.track?.cover_image_path) || undefined),
                             } : undefined,
                         }}

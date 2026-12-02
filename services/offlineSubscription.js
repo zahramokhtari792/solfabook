@@ -2,8 +2,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system/legacy';
 
 const STORAGE_KEY = 'offline-subscription-v1';
+const PODCAST_DOWNLOADS_KEY = 'offline-podcast-downloads-v1';
 const listeners = new Set();
+const purgeListeners = new Set();
 let writes = Promise.resolve();
+
 export const OFFLINE_QUERY_KEYS = new Set([
   'my-files', 'my-albums', 'pdf-reader-files', 'music-player-files',
   'picture-audio', 'video-player',
@@ -28,6 +31,11 @@ export function subscribeOfflineSubscription(listener) {
   return () => listeners.delete(listener);
 }
 
+export function subscribeOfflineMediaPurge(listener) {
+  purgeListeners.add(listener);
+  return () => purgeListeners.delete(listener);
+}
+
 // Persist the server's absolute purchase expiry, never "days since download".
 export function saveOfflineSubscription(user, token) {
   const license = {
@@ -45,24 +53,68 @@ export function saveOfflineSubscription(user, token) {
   return operation;
 }
 
+// All offline media downloads use the same account-bound subscription check.
+export async function assertOfflineSubscriptionValid(expectedToken = null) {
+  const token = await AsyncStorage.getItem('userToken');
+  const license = await readOfflineSubscription();
+  if (
+    !isOfflineSubscriptionValid(license, token) ||
+    (expectedToken && token !== expectedToken)
+  ) {
+    throw new Error('اعتبار دانلود آفلاین به پایان رسیده است.');
+  }
+  return token;
+}
+
 export async function purgeOfflineMedia() {
-  if (!FileSystem.documentDirectory) return;
-  await Promise.all(['audio-cache/', 'video-cache/', 'pdf-cache/', 'image-cache/']
-    .map(dir => FileSystem.deleteAsync(`${FileSystem.documentDirectory}${dir}`, { idempotent: true })));
+  const operations = [AsyncStorage.removeItem(PODCAST_DOWNLOADS_KEY)];
+  if (FileSystem.documentDirectory) {
+    operations.push(
+      ...['audio-cache/', 'video-cache/', 'pdf-cache/', 'image-cache/']
+        .map(dir => FileSystem.deleteAsync(
+          `${FileSystem.documentDirectory}${dir}`,
+          { idempotent: true },
+        )),
+    );
+  }
+  await Promise.all(operations);
+  purgeListeners.forEach(listener => {
+    try { listener(); } catch {}
+  });
 }
 
 // Check both ends: a download started before expiry must not survive it.
-export async function downloadOfflineFile(remote, local, options) {
-  const token = await AsyncStorage.getItem('userToken');
-  const license = await readOfflineSubscription();
-  if (!isOfflineSubscriptionValid(license, token)) {
-    throw new Error('اعتبار دانلود آفلاین به پایان رسیده است.');
-  }
+export async function downloadOfflineFile(remote, local, options = {}) {
+  const token = await assertOfflineSubscriptionValid();
   const result = await FileSystem.downloadAsync(remote, local, options);
-  const currentToken = await AsyncStorage.getItem('userToken');
-  if (currentToken !== token || !isOfflineSubscriptionValid(await readOfflineSubscription(), token)) {
-    await FileSystem.deleteAsync(local, { idempotent: true });
-    throw new Error('اعتبار دانلود آفلاین به پایان رسیده است.');
+  try {
+    await assertOfflineSubscriptionValid(token);
+  } catch (error) {
+    await FileSystem.deleteAsync(local, { idempotent: true }).catch(() => {});
+    throw error;
   }
   return result;
+}
+
+// Progress-aware variant used by podcast downloads; it shares the exact same
+// subscription validation and post-download expiry protection.
+export async function createOfflineDownloadResumable(remote, local, options = {}, onProgress) {
+  const token = await assertOfflineSubscriptionValid();
+  if (typeof FileSystem.createDownloadResumable !== 'function') {
+    throw new Error('دانلود مرحله‌ای در این نسخه پشتیبانی نمی‌شود.');
+  }
+  const task = FileSystem.createDownloadResumable(remote, local, options, onProgress);
+  return {
+    cancelAsync: () => task.cancelAsync(),
+    downloadAsync: async () => {
+      try {
+        const result = await task.downloadAsync();
+        await assertOfflineSubscriptionValid(token);
+        return result;
+      } catch (error) {
+        await FileSystem.deleteAsync(local, { idempotent: true }).catch(() => {});
+        throw error;
+      }
+    },
+  };
 }
