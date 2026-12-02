@@ -34,6 +34,8 @@ import { CaptureProtection } from '../../helpers/CaptureProtection';
 import { shareContent } from '../../helpers/ShareHelper';
 import { queryClient } from '../../lib/queryClient';
 import { useCryptoCheckout } from '../../hooks/useCryptoCheckout';
+import useTomanCheckout from '../../hooks/useTomanCheckout';
+import TomanContentPaymentStatus from '../../components/TomanContentPaymentStatus';
 
 const AlbumDetail = ({ route, navigation }) => {
     const params = route?.params;
@@ -100,35 +102,22 @@ const AlbumDetail = ({ route, navigation }) => {
             CaptureProtection.allow();
         };
     }, []);
-    const redirectUrl = Linking.createURL("/?");
     const dispatch = useDispatch()
-    const addLinkingListenerWallet = (event) => {
-        const { queryParams } = Linking.parse(event?.url);
-        if (queryParams?.status == 'OK') {
-            setText('خرید آلبوم با موفقیت انجام شد');
-            setTextBtn('آلبوم های من')
-            
-            setVisible(true)
-        } else if (queryParams?.status == 'NOK') {
-            showToastOrAlert(t('The payment encountered an error.'))
-        }
-    }
+    const checkout = useTomanCheckout('file_purchase', userToken, user?.id, lang, () => {
+        setPayModal(false);
+        checkLikedSaved();
+        dispatch(fetchUser(userToken));
+        queryClient.invalidateQueries({ queryKey: ['my-files'] });
+        queryClient.invalidateQueries({ queryKey: ['my-albums'] });
+        fetchTrackList();
+        showToastOrAlert(t('The file purchase was successful.'));
+    }, fileId);
 
     const gateWayPayment = async () => {
-        setPayModal(false)
-        try {
-            queryClient.invalidateQueries({ queryKey: ['my-albums'] });
-            let result = await Linking.openURL(`${uri}/gatewayPayment?linkingUri=${redirectUrl}&file_id=${fileId}&user_id=${user?.id}`);
-            let redirectData;
-            if (result.url) {
-                redirectData = Linking.parse(result.url);
-            }
-        } catch (error) {
-            setLoading(false);
-        } finally {
-
-        }
-    }
+        if (!checkout.ready || checkout.loading) return;
+        setPayModal(false);
+        await checkout.pay({ file_id: fileId, amount_toman: finalPrice });
+    };
     const walletPayment = () => {
         setPayModal(false)
         setLoader(true)
@@ -376,16 +365,6 @@ const AlbumDetail = ({ route, navigation }) => {
             console.log('Error =>', error);
         }
     };
-    useFocusEffect(
-        React.useCallback(() => {
-            const subscription = Linking.addEventListener('url', addLinkingListenerWallet);
-
-            return () => {
-                subscription.remove();
-            };
-        }, [addLinkingListenerWallet])
-    );
-
     useFocusEffect(useCallback(() => {
         fetchFileDetail()
         fetchFileComment()
@@ -433,6 +412,7 @@ const AlbumDetail = ({ route, navigation }) => {
                         checkLikedSaved();
                     }
                 }} />} showsVerticalScrollIndicator={false} keyboardDismissMode='none' >
+                    <TomanContentPaymentStatus checkout={checkout} />
 
 
                     <View style={[{ width: '100%', backgroundColor: themeColor1.bgColor(0.2), paddingTop: 10, paddingBottom: 25 }, NewStyles.row]}>
@@ -503,7 +483,7 @@ const AlbumDetail = ({ route, navigation }) => {
                                     } else if (finalPrice == 0) {
                                         walletPayment()
                                     } else {
-                                        setPayModal(true)
+                                        if (checkout.pending) { showToastOrAlert(t('Content payment is awaiting confirmation.')); } else if (checkout.ready && !checkout.loading) setPayModal(true)
                                     }
                                 }}>
                                     {data?.need_subscription == 1 ?
@@ -777,7 +757,7 @@ const AlbumDetail = ({ route, navigation }) => {
                 <ConfirmationModal confirmationModal={deleteModal} setConfirmationModal={setDeleteModal} title={t('Delete comment')} action={deleteComment} message={t('Are you sure you want to delete your comment?')} />
             </View>
             <View>
-                <PaymentModal modal={paymodal} setModal={setPayModal} wallet={walletPayment} payment={gateWayPayment} />
+                <PaymentModal modal={paymodal} setModal={setPayModal} wallet={checkout.pending ? undefined : walletPayment} payment={checkout.pending ? undefined : gateWayPayment} />
             </View>
             <View>
                 <AlertModal visible={visible}

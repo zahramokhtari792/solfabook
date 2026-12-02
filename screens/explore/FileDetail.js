@@ -34,6 +34,8 @@ import Avatar from '../../components/Avatar';
 import PaymentModal from '../../components/PaymentModal';
 import UsdtPurchaseButton from '../../components/UsdtPurchaseButton';
 import { useCryptoCheckout } from '../../hooks/useCryptoCheckout';
+import useTomanCheckout from '../../hooks/useTomanCheckout';
+import TomanContentPaymentStatus from '../../components/TomanContentPaymentStatus';
 import AlertModal from '../../components/AlertModal';
 import { fetchUser } from '../../slices/userSlice';
 import { shareContent } from '../../helpers/ShareHelper';
@@ -89,7 +91,6 @@ const FileDetail = ({ route, navigation }) => {
     });
 
 
-    const redirectUrl = Linking.createURL("/?");
     const shareFile = async () => {
         try {
             const fromUrl = encodeURI(`${dlUrl}/${data?.image_gallery?.image_path}`);
@@ -105,36 +106,21 @@ const FileDetail = ({ route, navigation }) => {
 
 
 
-    const handleRedirect = (event) => {
-        const { queryParams } = Linking.parse(event?.url);
-        if (queryParams?.status == 'OK' && queryParams?.type == 'file_buy') {
-
-            setText(t("The file purchase was successful."));
-            setTextBtn(t("My Files"))
-
-            setVisible(true)
-        } else if (queryParams?.status == 'NOK' && queryParams?.type == 'file_buy') {
-            showToastOrAlert(t('The payment encountered an error.'))
-        }
-    }
-
-
+    const checkout = useTomanCheckout('file_purchase', userToken, user?.id, lang, () => {
+        setPayModal(false);
+        checkLikedSaved();
+        dispatch(fetchUser(userToken));
+        queryClient.invalidateQueries({ queryKey: ['my-files'] });
+        queryClient.invalidateQueries({ queryKey: ['my-albums'] });
+        
+        showToastOrAlert(t('The file purchase was successful.'));
+    }, fileId);
 
     const gateWayPayment = async () => {
-        setPayModal(false)
-        try {
-            queryClient.invalidateQueries({ queryKey: ['my-files'] });
-            let result = await Linking.openURL(`${uri}/gatewayPayment?linkingUri=${redirectUrl}&file_id=${fileId}&user_id=${user?.id}`);
-            let redirectData;
-            if (result.url) {
-                redirectData = Linking.parse(result.url);
-            }
-        } catch (error) {
-            setLoading(false);
-        } finally {
-
-        }
-    }
+        if (!checkout.ready || checkout.loading) return;
+        setPayModal(false);
+        await checkout.pay({ file_id: fileId, amount_toman: finalPrice });
+    };
     const walletPayment = () => {
         setPayModal(false)
         setLoader(true)
@@ -389,17 +375,6 @@ const FileDetail = ({ route, navigation }) => {
     }
 
 
-    useFocusEffect(
-        React.useCallback(() => {
-            const subscription = Linking.addEventListener('url', handleRedirect);
-
-            return () => {
-                subscription.remove();
-            };
-        }, [handleRedirect])
-    );
-
-
     useFocusEffect(useCallback(() => {
         fetchFileDetail()
         fetchFileComment()
@@ -435,6 +410,7 @@ const FileDetail = ({ route, navigation }) => {
                         checkLikedSaved();
                     }
                 }} />} showsVerticalScrollIndicator={false} keyboardDismissMode='none' >
+                    <TomanContentPaymentStatus checkout={checkout} />
 
 
                     <View style={[{ width: '100%', backgroundColor: themeColor1.bgColor(0.2), paddingTop: 10, paddingBottom: 25 }, NewStyles.row]}>
@@ -551,7 +527,7 @@ const FileDetail = ({ route, navigation }) => {
                                         if (finalPrice == 0) {
                                             walletPayment()
                                         } else {
-                                            setPayModal(true)
+                                            if (checkout.pending) { showToastOrAlert(t('Content payment is awaiting confirmation.')); } else if (checkout.ready && !checkout.loading) setPayModal(true)
                                         }
                                     }
                                 } else {
@@ -812,7 +788,7 @@ const FileDetail = ({ route, navigation }) => {
                 <ConfirmationModal confirmationModal={deleteModal} setConfirmationModal={setDeleteModal} title={t('Delete comment')} action={deleteComment} message={t('Are you sure you want to delete your comment?')} />
             </View>
             <View>
-                <PaymentModal modal={paymodal} setModal={setPayModal} wallet={walletPayment} payment={gateWayPayment} />
+                <PaymentModal modal={paymodal} setModal={setPayModal} wallet={checkout.pending ? undefined : walletPayment} payment={checkout.pending ? undefined : gateWayPayment} />
             </View>
             <View>
                 <AlertModal visible={visible}
