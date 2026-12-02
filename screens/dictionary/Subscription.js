@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import makeStyles, { useNewStyles } from '../../styles/NewStyles'
 import axios from 'axios'
 import { uri } from '../../services/URL'
-import { handleError, showToastOrAlert } from '../../helpers/Common'
+import { formatPrice, handleError, showToastOrAlert } from '../../helpers/Common'
 import { useDispatch, useSelector } from 'react-redux'
 import { fetchUser } from '../../slices/userSlice'
 import SubscriptionItem from '../../components/SubscriptionItem'
@@ -51,6 +51,9 @@ const Subscription = ({ navigation }) => {
         showToastOrAlert(t('Subscription successfully purchased and activated.'));
         if (navigation.isFocused() && navigation.canGoBack()) navigation.goBack();
     });
+
+    const pendingPlan = checkout.pending ? data.find(item => Number(item.id) === checkout.pending.subscription_id) : null;
+    const requiresReview = checkout.message === 'Subscription payment requires support review.';
 
     const fetchData = async () => {
         try {
@@ -115,7 +118,8 @@ const Subscription = ({ navigation }) => {
                 ListHeaderComponent={<View>
                     <RewardedAdPanel onRewardGranted={() => token && dispatch(fetchUser(token))} />
                     {!!checkout.message && <Text style={[NewStyles.text10, { textAlign: 'center', paddingHorizontal: 16 }]} accessibilityLiveRegion="polite">{t(checkout.message)}</Text>}
-                    {!!checkout.pending && <Button title={t('Continue subscription payment')} loading={checkout.loading} onPress={() => checkout.pay()} />}
+                    {!!checkout.pending && <Text style={[NewStyles.text10, { textAlign: 'center', paddingHorizontal: 16 }]}>{pendingPlan?.title ? `${pendingPlan.title} — ` : ''}{formatPrice(checkout.pending.amount_toman)} {t('currency unit')}</Text>}
+                    {!!checkout.pending && !requiresReview && <Button title={t('Continue subscription payment')} loading={checkout.loading} onPress={() => checkout.pay()} />}
                     {!checkout.ready && !!checkout.message && <Button title={t('Try again')} onPress={checkout.retryRestore} />}
                 </View>}
                 ListEmptyComponent={<BlankScreen />}
@@ -126,7 +130,7 @@ const Subscription = ({ navigation }) => {
                 renderItem={({ item, index }) => (
                     <SubscriptionItem item={item} onPress={() => {
                         if (user && token) {
-                            if (checkout.pending) { checkout.pay(); return; }
+                            if (checkout.pending) { showToastOrAlert(t(requiresReview ? 'Subscription payment requires support review.' : 'Subscription payment is awaiting confirmation.')); return; }
                             if (!checkout.ready || checkout.loading) return;
                             if (user?.active_subscription == 1) {
 

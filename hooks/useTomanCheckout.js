@@ -92,7 +92,9 @@ export default function useTomanCheckout(purpose, token, userId, locale, onPaid)
                 const previous = { ...record, order_id: data.payment.order_id,
                     subscription_id: Number(data.payment.subscription_id), amount_toman: Number(data.payment.amount_toman) };
                 if (!await save(previous)) return null;
-                return apply(data.payment, previous);
+                // Do not open a different plan's gateway without an explicit resume.
+                await apply(data.payment, previous);
+                return null;
             }
             const known = {
                 active_subscription: 'You have an active subscription and cannot purchase a new one.',
