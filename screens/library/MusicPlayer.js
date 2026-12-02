@@ -75,21 +75,22 @@ const MusicPlayer = ({ route, navigation }) => {
     // fetchFiles is for standalone audio files and can legitimately return no
     // file_audio rows for an album, even when the album itself is purchased.
     if (Number(file?.is_album) === 1) {
+      // fetchFiles enforces full-album vs. individually purchased track access.
       const res = await axios.post(
-        `${uri}/fetchTrackList`,
-        { file_id: file?.id, user_id: user?.id },
+        `${uri}/fetchFiles`,
+        { id: file?.id },
         { headers }
       )
 
-      const tracks = Array.isArray(res?.data) ? res.data : []
+      const tracks = Array.isArray(res?.data?.album_tracks) ? res.data.album_tracks : []
 
       if (!tracks.some(item => item?.file_path)) {
-        throw new Error('فایل‌های صوتی این آلبوم روی سرور در دسترس نیستند.');
+        throw new Error('فایل‌های صوتی خریداری‌شده این آلبوم در دسترس نیستند.');
       }
 
       return {
         audio: tracks,
-        galleries: Array.isArray(res?.data?.galleries) ? res.data.galleries : [],
+        galleries: res?.data?.galleries || [],
       }
     }
 
