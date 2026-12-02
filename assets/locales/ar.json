@@ -492,5 +492,7 @@
     "Payment was successful.": "تم الدفع بنجاح.",
     "Payment encountered an error.": "حدث خطأ أثناء الدفع.",
     "currency": "تومان",
-    "No common payment method for selected tracks.": "لا توجد طريقة دفع مشتركة للمقاطع المحددة. يُرجى تغيير اختيارك."
+    "No common payment method for selected tracks.": "لا توجد طريقة دفع مشتركة للمقاطع المحددة. يُرجى تغيير اختيارك.",
+    "Your subscription has expired.": "انتهت صلاحية اشتراكك.",
+    "Renew subscription": "تجديد الاشتراك"
 }
