@@ -544,5 +544,19 @@
     "Back": "بازگشت",
     "phone": "شماره موبایل",
     "email": "ایمیل",
-    "Failed to send verification code.": "ارسال کد تأیید ناموفق بود."
+    "Failed to send verification code.": "ارسال کد تأیید ناموفق بود.",
+    "USDT total": "مجموع قیمت تتری",
+    "Buy with USDT": "خرید با تتر",
+    "Pay directly with crypto": "پرداخت با تتر",
+    "Crypto payment confirmed": "پرداخت تتری با موفقیت تأیید شد.",
+    "Crypto payment review": "پرداخت تتری نیاز به بررسی دارد.",
+    "Crypto payment failed": "پرداخت تتری ناموفق بود.",
+    "Crypto payment pending": "در انتظار تأیید پرداخت تتری.",
+    "Crypto payment unavailable": "در حال حاضر پرداخت تتری در دسترس نیست.",
+    "Crypto payment price missing": "قیمت تتری برای این خرید تعیین نشده است.",
+    "Crypto payment already purchased": "این مورد قبلاً خریداری شده است.",
+    "Crypto payment login required": "لطفاً وارد حساب کاربری خود شوید.",
+    "Crypto payment could not start": "امکان شروع پرداخت تتری وجود ندارد. دوباره تلاش کنید.",
+    "Payment encountered an error.": "پرداخت با خطا مواجه شد.",
+    "No common payment method for selected tracks.": "ترک‌های انتخاب‌شده روش پرداخت مشترکی ندارند. لطفاً ترکیب خرید را تغییر دهید."
 }

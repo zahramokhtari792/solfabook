@@ -1,6 +1,6 @@
 import { useAppTheme } from '../../context/ThemeProvider';
-import { Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, Image, KeyboardAvoidingView, Platform, ImageBackground, RefreshControl, ActivityIndicator } from 'react-native'
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { Alert, AppState, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, Image, KeyboardAvoidingView, Platform, ImageBackground, RefreshControl, ActivityIndicator } from 'react-native'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNewStyles, deviceWidthScreen, langIsRTL } from '../../styles/NewStyles';
 import axios from 'axios';
 import { dlUrl, imageUri, mainUri, uri } from '../../services/URL';
@@ -25,6 +25,7 @@ import * as Linking from "expo-linking";
 import ConfirmationModal from './../../components/ConfirmationModal';
 import Avatar from '../../components/Avatar';
 import PaymentModal from '../../components/PaymentModal';
+import UsdtPurchaseButton from '../../components/UsdtPurchaseButton';
 import AlertModal from '../../components/AlertModal';
 import { LinearGradient } from 'expo-linear-gradient';
 import AudioPlayer from '../../components/AudioPlayer';
@@ -32,6 +33,7 @@ import { fetchUser } from '../../slices/userSlice';
 import { CaptureProtection } from '../../helpers/CaptureProtection';
 import { shareContent } from '../../helpers/ShareHelper';
 import { queryClient } from '../../lib/queryClient';
+import { useCryptoCheckout } from '../../hooks/useCryptoCheckout';
 
 const AlbumDetail = ({ route, navigation }) => {
     const params = route?.params;
@@ -64,6 +66,13 @@ const AlbumDetail = ({ route, navigation }) => {
     const [saved, setSaved] = useState(false);
     const [like, setLike] = useState(false);
     const [isMine, setIsMine] = useState(false);
+    const [hasFullAlbumPurchase, setHasFullAlbumPurchase] = useState(false);
+    const ownershipScope = userToken ? JSON.stringify([userToken, fileId]) : null;
+    const ownershipScopeRef = useRef(ownershipScope);
+    ownershipScopeRef.current = ownershipScope;
+    const ownershipRequestRef = useRef(0);
+    const [checkedOwnershipScope, setCheckedOwnershipScope] = useState(null);
+    const ownershipReady = !userToken || checkedOwnershipScope === ownershipScope;
     const [paymodal, setPayModal] = useState(false)
     const [addLoader, setAddLoader] = useState(false)
     const [fileGalleryId, setFileGalleryId] = useState()
@@ -77,6 +86,13 @@ const AlbumDetail = ({ route, navigation }) => {
     const { showModal } = useLoginModal();
     const [comments, setComments] = useState([])
     const [myComment, setMyComments] = useState()
+    const { payWithCrypto } = useCryptoCheckout(userToken, () => {
+        setPayModal(false);
+        checkLikedSaved();
+        dispatch(fetchUser(userToken));
+        queryClient.invalidateQueries({ queryKey: ['my-albums'] });
+        navigation.navigate('MainLayout', { screen: 'MyLibrary', params: { screen: 'MyAlbum' } });
+    });
 
     useEffect(() => {
         CaptureProtection.prevent();
@@ -248,8 +264,12 @@ const AlbumDetail = ({ route, navigation }) => {
 
 
     const checkLikedSaved = () => {
-        axios.post(`${uri}/checkLikedSaved`, { id: fileId }, { headers: { 'Accept': 'application/json', 'Authorization': `Bearer ${userToken}` } })
+        if (!userToken || !fileId) return;
+        const requestId = ++ownershipRequestRef.current;
+        const scope = ownershipScope;
+        return axios.post(`${uri}/checkLikedSaved`, { id: fileId }, { headers: { 'Accept': 'application/json', 'Authorization': `Bearer ${userToken}` } })
             .then((res) => {
+                if (requestId !== ownershipRequestRef.current || scope !== ownershipScopeRef.current) return;
                 if (res?.data?.liked == 1) {
                     setLike(true)
                 } else {
@@ -262,7 +282,9 @@ const AlbumDetail = ({ route, navigation }) => {
                 }
 
                 setIsMine(res?.data?.is_mine == 1);
+                setHasFullAlbumPurchase(res?.data?.has_full_album_purchase == 1);
                 setMyComments(res?.data?.comment)
+                setCheckedOwnershipScope(scope);
             })
             .catch((err) => {
                 handleError(err)
@@ -369,8 +391,19 @@ const AlbumDetail = ({ route, navigation }) => {
         fetchFileComment()
         fetchTrackList()
         if (userToken) checkLikedSaved()
-        else setIsMine(false)
-    }, [userToken, user?.active_subscription]))
+        else {
+            setIsMine(false);
+            setHasFullAlbumPurchase(false);
+            setCheckedOwnershipScope(null);
+        }
+        const subscription = AppState.addEventListener('change', state => {
+            if (state === 'active' && userToken) checkLikedSaved();
+        });
+        return () => {
+            subscription.remove();
+            ownershipRequestRef.current++;
+        };
+    }, [fileId, userToken, user?.active_subscription]))
 
     useFocusEffect(useCallback(() => {
         let alive = true;
@@ -380,6 +413,8 @@ const AlbumDetail = ({ route, navigation }) => {
             .catch(() => { if (alive) setAdOnlineExpiresAt(null); });
         return () => { alive = false; };
     }, [userToken]));
+    const ownsAlbum = Boolean(userToken && ownershipReady &&
+        (data?.need_subscription == 1 ? isMine : hasFullAlbumPurchase));
     if (loader) {
         return (
             <Loader />
@@ -458,7 +493,7 @@ const AlbumDetail = ({ route, navigation }) => {
                         }
 
                         <View style={{ paddingHorizontal: '5%' }}>
-                            {!(data?.need_subscription == 1 && isMine) ?
+                            {ownershipReady && (!ownsAlbum ?
                                 <Pressable style={[styles.button, NewStyles.center, NewStyles.shadow, NewStyles.border8,]} onPress={() => {
                                     if (!user || !userToken) {
                                         showModal()
@@ -489,7 +524,19 @@ const AlbumDetail = ({ route, navigation }) => {
                                                 </View>}
                                         </>}
                                 </Pressable> :
-                                <Button title={t('View File')} onPress={() => navigation.navigate('MusicPlayer', { file: data })} />}
+                                <Button title={t('View File')} onPress={() => navigation.navigate('MusicPlayer', { file: data })} />)}
+                            {ownershipReady && !ownsAlbum && data?.need_subscription == 0 && (
+                                <UsdtPurchaseButton
+                                    price={data?.usdt_price}
+                                    onPress={async () => {
+                                        if (!user || !userToken) {
+                                            showModal();
+                                            return;
+                                        }
+                                        await payWithCrypto(fileId);
+                                    }}
+                                />
+                            )}
                             {data?.is_shop == 1 && <Button title={t("Get a printed copy")} customStyle={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: themeColor0.bgColor(1), marginTop: 0 }} onPress={() => {
                                 Linking.openURL(data?.pay_link ? `${data?.pay_link}` : `${mainUri}/product/${fileId}`)
                             }} textStyle={{ color: themeMode === 'dark' ? colors.text : colors.primaryText }} />}
@@ -556,7 +603,7 @@ const AlbumDetail = ({ route, navigation }) => {
                                                                 )}
                                                             </View>
                                                         </View>
-                                                        {data?.need_subscription != 1 && <TouchableOpacity disabled={addLoader} style={[{ paddingVertical: 5, width: 100, borderWidth: 1, borderColor: themeColor0.bgColor(1), borderRadius: 5 }, NewStyles.center]}
+                                                        {ownershipReady && !ownsAlbum && data?.need_subscription != 1 && !item?.is_purchased && (Number(item?.discounted_price ?? item?.price) > 0 || Number(item?.usdt_price) > 0) && <TouchableOpacity disabled={addLoader} style={[{ paddingVertical: 5, width: 100, borderWidth: 1, borderColor: themeColor0.bgColor(1), borderRadius: 5 }, NewStyles.center]}
                                                             onPress={() => {
                                                                 if (item?.in_cart == 0) {
                                                                     addToAlbumCart(item?.id)
@@ -568,8 +615,9 @@ const AlbumDetail = ({ route, navigation }) => {
                                                             {
                                                                 ((addLoader && fileGalleryId == item?.id)) ? <ActivityIndicator size="small" color={themeColor0.bgColor(1)} /> :
                                                                     item?.in_cart == 0 ? <View>
-                                                                        <Text style={[NewStyles.text, { color: themeMode === 'dark' ? colors.text : colors.primaryText }]}>{formatPrice(item?.discounted_price || item?.price)} {t("currency unit")}</Text>
-                                                                        {item?.discounted_price && <Text style={[NewStyles.text3, { textDecorationStyle: 'solid', textDecorationLine: 'line-through', fontSize: 12, textAlign: 'center' }]}>{formatPrice(item?.price)} {t("currency unit")}</Text>}
+                                                                        {Number(item?.discounted_price ?? item?.price) > 0 && <Text style={[NewStyles.text, { color: themeMode === 'dark' ? colors.text : colors.primaryText }]}>{formatPrice(item?.discounted_price ?? item?.price)} {t("currency unit")}</Text>}
+                                                                        {Number(item?.usdt_price) > 0 && <Text style={[NewStyles.text3, { marginTop: 3 }]}>{Number(item.usdt_price).toFixed(2)} USDT</Text>}
+                                                                        {Number(item?.discounted_price) > 0 && Number(item?.price) > Number(item?.discounted_price) && <Text style={[NewStyles.text3, { textDecorationStyle: 'solid', textDecorationLine: 'line-through', fontSize: 12, textAlign: 'center' }]}>{formatPrice(item?.price)} {t("currency unit")}</Text>}
                                                                     </View> :
                                                                         <Ionicons
                                                                             name={"cart-outline"}
