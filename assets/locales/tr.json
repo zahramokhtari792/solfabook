@@ -465,5 +465,6 @@
     "Payment was successful.": "Ödeme başarılı oldu.",
     "Payment encountered an error.": "Ödeme sırasında bir hata oluştu.",
     "currency": "Tümen",
-    "My Files": "Dosyalarım"
+    "My Files": "Dosyalarım",
+    "No common payment method for selected tracks.": "Seçilen parçaların ortak bir ödeme yöntemi yok. Lütfen seçiminizi değiştirin."
 }
