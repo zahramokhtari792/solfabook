@@ -430,5 +430,6 @@
     "radioPodcastCount_one": "{{formattedCount}} پۆدکاست",
     "radioPodcastCount_other": "{{formattedCount}} پۆدکاست",
     "Episodes": "ئەڵقەکان",
-    "USDT total": "کۆی گشتی بە USDT"
+    "USDT total": "کۆی گشتی بە USDT",
+    "Buy with USDT": "کڕین بە USDT"
 }
