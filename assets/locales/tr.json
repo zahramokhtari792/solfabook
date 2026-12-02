@@ -485,5 +485,7 @@
     "Payment encountered an error.": "Ödeme sırasında bir hata oluştu.",
     "currency": "Tümen",
     "My Files": "Dosyalarım",
-    "No common payment method for selected tracks.": "Seçilen parçaların ortak bir ödeme yöntemi yok. Lütfen seçiminizi değiştirin."
+    "No common payment method for selected tracks.": "Seçilen parçaların ortak bir ödeme yöntemi yok. Lütfen seçiminizi değiştirin.",
+    "Your subscription has expired.": "Aboneliğinizin süresi doldu.",
+    "Renew subscription": "Aboneliği yenile"
 }

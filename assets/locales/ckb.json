@@ -466,5 +466,7 @@
     "Payment was successful.": "پارەدان بە سەرکەوتوویی ئەنجام درا.",
     "Payment encountered an error.": "لە کاتی پارەدان هەڵەیەک ڕوویدا.",
     "currency": "تمەن",
-    "No common payment method for selected tracks.": "پارچە هەڵبژێردراوەکان ڕێگایەکی هاوبەشی پارەدانیان نییە. تکایە هەڵبژاردەکەت بگۆڕە."
+    "No common payment method for selected tracks.": "پارچە هەڵبژێردراوەکان ڕێگایەکی هاوبەشی پارەدانیان نییە. تکایە هەڵبژاردەکەت بگۆڕە.",
+    "Your subscription has expired.": "ماوەی بەشداریکردنەکەت بەسەرچووە.",
+    "Renew subscription": "نوێکردنەوەی بەشداریکردن"
 }
