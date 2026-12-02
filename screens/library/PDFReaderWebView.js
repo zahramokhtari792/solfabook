@@ -36,7 +36,7 @@ const CHUNK_SIZE = 500 * 1024;
  * <PDFReaderWebView route={{ params: { pdfUrl: 'https://example.com/file.pdf', id: 'unique-id' } }} />
  */
 
-const PDFReaderWebView = ({ route, downloadedPdf, downloadPdf, downloadingPdf }) => {
+const PDFReaderWebView = ({ route, downloadedPdf, downloadPdf, pdfDownloadKey }) => {
     const params = route?.params;
     const userToken = useSelector(state => state.auth?.token);
     const [data, setData] = useState()
@@ -83,6 +83,7 @@ const PDFReaderWebView = ({ route, downloadedPdf, downloadPdf, downloadingPdf })
     const [pdfBase64, setPdfBase64] = useState(null);
     const [fetchingPdf, setFetchingPdf] = useState(true);
     const [retryCount, setRetryCount] = useState(0);
+    const loadedPdfRequestRef = useRef(null);
 
     // Search state
     const [showSearch, setShowSearch] = useState(false);
@@ -133,72 +134,56 @@ const PDFReaderWebView = ({ route, downloadedPdf, downloadPdf, downloadingPdf })
         fetchFiles();
     }, [params?.id, userToken]);
 
-    // Fetch PDF as base64 to bypass CORS
+    // Saving a PDF while reading must not reload the open document.
     useEffect(() => {
+        if (!pdfUrl && !localUri) return;
+        const requestKey = JSON.stringify([fileId, pdfUrl, retryCount, preferLocal]);
+        if (loadedPdfRequestRef.current === requestKey) return;
+        let active = true;
+        let tempUri = null;
+        const applyPdf = base64 => {
+            if (!active) return;
+            loadedPdfRequestRef.current = requestKey;
+            setPdfBase64(base64);
+            setFetchingPdf(false);
+        };
+        const tryReadLocal = async () => {
+            if (!localUri) return false;
+            const info = await FileSystem.getInfoAsync(localUri);
+            if (!info.exists) return false;
+            const base64 = await FileSystem.readAsStringAsync(localUri, {
+                encoding: FileSystem.EncodingType.Base64,
+            });
+            applyPdf(base64);
+            return true;
+        };
         const fetchPdfAsBase64 = async () => {
+            setFetchingPdf(true);
+            setError(null);
             try {
-                setFetchingPdf(true);
-                setError(null);
-
-                const tryReadLocal = async () => {
-                    if (!localUri) return false;
-                    const info = await FileSystem.getInfoAsync(localUri);
-                    if (!info.exists) return false;
-                    const base64 = await FileSystem.readAsStringAsync(localUri, {
-                        encoding: FileSystem.EncodingType.Base64,
-                    });
-                    setPdfBase64(base64);
-                    return true;
-                };
-
-                // Always prefer local when available (especially for offline)
-                const localOk = await tryReadLocal();
-                if (localOk) return;
-
-                // Use expo-file-system to download and read as base64
-                const fileUri = FileSystem.cacheDirectory + 'temp_pdf_' + Date.now() + '.pdf';
-                const downloadResult = await FileSystem.downloadAsync(pdfUrl, fileUri);
-
-                if (downloadResult.status === 200) {
-                    const base64 = await FileSystem.readAsStringAsync(fileUri, {
-                        encoding: FileSystem.EncodingType.Base64,
-                    });
-                    setPdfBase64(base64);
-
-                    // Clean up temp file
-                    await FileSystem.deleteAsync(fileUri, { idempotent: true });
-                } else {
-                    throw new Error('دانلود PDF ناموفق بود');
-                }
-            } catch (err) {
-                console.log('Error fetching PDF:', err);
-                // Fallback to local if download failed (offline)
+                if (await tryReadLocal()) return;
+                if (!active) return;
+                tempUri = FileSystem.cacheDirectory + 'temp_pdf_' + Date.now() + '_' + Math.random().toString(36).slice(2) + '.pdf';
+                const result = await FileSystem.downloadAsync(pdfUrl, tempUri);
+                if (result.status !== 200) throw new Error('دانلود PDF ناموفق بود');
+                const base64 = await FileSystem.readAsStringAsync(tempUri, {
+                    encoding: FileSystem.EncodingType.Base64,
+                });
+                applyPdf(base64);
+            } catch (error) {
+                if (!active) return;
                 try {
-                    const ok = await (async () => {
-                        if (!localUri) return false;
-                        const info = await FileSystem.getInfoAsync(localUri);
-                        if (!info.exists) return false;
-                        const base64 = await FileSystem.readAsStringAsync(localUri, {
-                            encoding: FileSystem.EncodingType.Base64,
-                        });
-                        setPdfBase64(base64);
-                        return true;
-                    })();
-                    if (!ok) {
-                        setError('خطا در دانلود PDF: ' + (err.message || 'نامشخص'));
-                    }
-                } catch (e) {
-                    setError('خطا در دانلود PDF: ' + (err.message || 'نامشخص'));
-                }
+                    if (await tryReadLocal()) return;
+                } catch {}
+                if (active) setError('خطا در دانلود PDF: ' + (error.message || 'نامشخص'));
             } finally {
-                setFetchingPdf(false);
+                if (tempUri) await FileSystem.deleteAsync(tempUri, { idempotent: true }).catch(() => {});
+                if (active) setFetchingPdf(false);
             }
         };
-
-        if (pdfUrl || localUri) {
-            fetchPdfAsBase64();
-        }
-    }, [pdfUrl, retryCount, preferLocal, localUri]);
+        fetchPdfAsBase64();
+        return () => { active = false; };
+    }, [fileId, pdfUrl, retryCount, preferLocal, localUri]);
 
     const loadHighlights = async () => {
         try {
@@ -1960,7 +1945,7 @@ const PDFReaderWebView = ({ route, downloadedPdf, downloadPdf, downloadingPdf })
                 onBack={() => navigation.goBack()}
                 downloadedPdf={downloadedPdf}
                 downloadPdf={downloadPdf}
-                downloadingPdf={downloadingPdf}
+                pdfDownloadKey={pdfDownloadKey}
             />
 
             {showSearch && (

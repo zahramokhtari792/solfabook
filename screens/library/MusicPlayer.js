@@ -1,4 +1,7 @@
-import { downloadOfflineFile } from '../../services/offlineSubscription';
+import { useOfflineSubscription } from '../../components/OfflineSubscriptionProvider';
+import { downloadLibraryFile } from '../../services/offlineDownloadJobs';
+import { useOfflineDownloadRevision } from '../../hooks/useOfflineDownloads';
+import OfflineDownloadControl from '../../components/OfflineDownloadControl';
 import {
   ActivityIndicator,
   Alert,
@@ -49,7 +52,8 @@ const MusicPlayer = ({ route, navigation }) => {
   const [playing, setPlaying] = useState(false)
   const [playNow, setPlayNow] = useState(false)
 
-  const [downloadingTrackId, setDownloadingTrackId] = useState(null)
+  const downloadRevision = useOfflineDownloadRevision()
+  const { valid: offlineValid } = useOfflineSubscription();
   const [downloadedTracks, setDownloadedTracks] = useState({})
   const [preferLocalMap, setPreferLocalMap] = useState({})
 
@@ -146,7 +150,7 @@ const MusicPlayer = ({ route, navigation }) => {
     return { trackId, localPath, localDonePath }
   }
 
-  const refreshDownloadedTracks = async (list) => {
+  const refreshDownloadedTracks = async (list, isActive) => {
 
     if (!Array.isArray(list) || list.length === 0) return
 
@@ -172,17 +176,20 @@ const MusicPlayer = ({ route, navigation }) => {
 
       }
 
-      setDownloadedTracks(next)
+      if (isActive()) setDownloadedTracks(prev => {
+        const keys = Object.keys(next);
+        return keys.length === Object.keys(prev).length && keys.every(key => prev[key] === next[key]) ? prev : next;
+      })
 
     } catch (e) { }
 
   }
 
   useEffect(() => {
-    if (audio?.length) {
-      refreshDownloadedTracks(audio)
-    }
-  }, [audio])
+    let active = true;
+    if (audio?.length) refreshDownloadedTracks(audio, () => active);
+    return () => { active = false };
+  }, [audio, downloadRevision])
 
   const cacheCover = async (path) => {
 
@@ -398,7 +405,6 @@ const MusicPlayer = ({ route, navigation }) => {
             const { trackId, localPath, localDonePath } = getLocalPaths(item, index)
 
             const isDownloaded = !!downloadedTracks[trackId]
-            const isDownloadingTrack = downloadingTrackId === trackId
 
             return (
 
@@ -438,62 +444,23 @@ const MusicPlayer = ({ route, navigation }) => {
 
                 <View style={[NewStyles.rowWrapper, { gap: 35 }]}>
 
-                  <TouchableOpacity
-                    disabled={isDownloadingTrack}
+                  <OfflineDownloadControl
+                    downloadKey={localPath}
+                    downloaded={isDownloaded}
+                    color={themeColor10.bgColor(1)}
+                    size={20}
                     onPress={async () => {
-
-                      if (!item?.file_path) return
-
-                      if (!isDownloaded) {
-
-                        if (user?.is_offline_mode == 1) {
-
-                          try {
-
-                            setDownloadingTrackId(trackId)
-
-                            await FileSystem.makeDirectoryAsync(
-                              `${FileSystem.documentDirectory}audio-cache/`,
-                              { intermediates: true }
-                            )
-
-                            const encoded = encodeURI(`${dlUrl}/${item.file_path}`)
-
-                            await downloadOfflineFile(encoded, localPath)
-
-                            await FileSystem.writeAsStringAsync(localDonePath, 'ok')
-
-                            setDownloadedTracks(prev => ({
-                              ...prev,
-                              [trackId]: true
-                            }))
-
-                          } finally {
-
-                            setDownloadingTrackId(null)
-
-                          }
-
-                        } else {
-
-                          navigation.navigate('Subscription')
-
-                        }
-
+                      if (!item?.file_path) return;
+                      if (!offlineValid) {
+                        navigation.navigate('Subscription');
+                        return;
                       }
-
+                      try {
+                        await downloadLibraryFile(encodeURI(`${dlUrl}/${item.file_path}`), localPath, { markerPath: localDonePath });
+                        setDownloadedTracks(prev => ({ ...prev, [trackId]: true }));
+                      } catch {}
                     }}
-                  >
-
-                    {
-                      isDownloadingTrack
-                        ? <ActivityIndicator size="small" color={themeColor10.bgColor(1)} />
-                        : isDownloaded
-                          ? <Ionicons name="checkmark-circle" color={themeColor10.bgColor(1)} size={20} />
-                          : <Ionicons name="download-outline" color={themeColor10.bgColor(1)} size={20} />
-                    }
-
-                  </TouchableOpacity>
+                  />
 
                   <Ionicons
                     name={(index == musicIndex && playing) ? 'pause' : 'play'}

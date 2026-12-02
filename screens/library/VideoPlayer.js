@@ -1,7 +1,9 @@
-import { downloadOfflineFile } from '../../services/offlineSubscription';
+import { useOfflineSubscription } from '../../components/OfflineSubscriptionProvider';
+import { downloadLibraryFile } from '../../services/offlineDownloadJobs';
+import { useOfflineDownloadRevision } from '../../hooks/useOfflineDownloads';
+import OfflineDownloadControl from '../../components/OfflineDownloadControl';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   ImageBackground,
   Platform,
@@ -42,13 +44,13 @@ const VideoPlayer = ({ route, navigation }) => {
   const NewStyles = useMemo(() => makeStyles(lang), [lang])
 
   const [videoIndex, setVideoIndex] = useState(0)
-  const [downloading, setDownloading] = useState(null)
+  const downloadRevision = useOfflineDownloadRevision()
+  const { valid: offlineValid } = useOfflineSubscription();
 
   const [downloadedMap, setDownloadedMap] = useState({})
   const [localUri, setLocalUri] = useState(null)
   const [sourceType, setSourceType] = useState('remote')
 
-  const scanRef = useRef(false)
 
   /* ---------------- Helpers ---------------- */
 
@@ -127,9 +129,9 @@ const VideoPlayer = ({ route, navigation }) => {
 
   useEffect(() => {
 
-    if (!videos.length || scanRef.current) return
+    if (!videos.length) return
 
-    scanRef.current = true
+    let active = true
 
     const run = async () => {
 
@@ -145,30 +147,37 @@ const VideoPlayer = ({ route, navigation }) => {
 
       }
 
-      setDownloadedMap(map)
+      if (active) setDownloadedMap(prev => {
+        const keys = Object.keys(map);
+        return keys.length === Object.keys(prev).length && keys.every(key => prev[key] === map[key]) ? prev : map;
+      })
 
     }
 
-    run()
+    run().catch(() => {})
+    return () => { active = false }
 
-  }, [videos])
+  }, [videos, downloadRevision])
 
   /* ---------------- Current video source ---------------- */
 
   const currentVideo = videos[videoIndex]
+  const currentVideoDownloaded = !!downloadedMap[getPaths(currentVideo, videoIndex).id];
 
   useEffect(() => {
 
     if (!currentVideo?.file_path) return
+    let active = true;
 
     const run = async () => {
 
-      const { id, localPath } = getPaths(currentVideo, videoIndex)
+      const { localPath, metaPath } = getPaths(currentVideo, videoIndex)
 
-      if (downloadedMap[id]) {
+      if (currentVideoDownloaded) {
 
         const valid = await isValid(localPath)
 
+        if (!active) return;
         if (valid) {
 
           setLocalUri(localPath)
@@ -178,20 +187,23 @@ const VideoPlayer = ({ route, navigation }) => {
 
         } else {
 
-          await deleteCache(localPath)
+          await deleteCache(localPath, metaPath)
 
         }
 
       }
 
-      setLocalUri(null)
-      setSourceType('remote')
+      if (active) {
+        setLocalUri(null)
+        setSourceType('remote')
+      }
 
     }
 
-    run()
+    run().catch(() => {})
+    return () => { active = false };
 
-  }, [videoIndex, downloadedMap])
+  }, [videoIndex, currentVideo, currentVideoDownloaded])
 
   const remoteUri = currentVideo?.file_path
     ? `${dlUrl}/${currentVideo.file_path}`
@@ -223,35 +235,14 @@ const VideoPlayer = ({ route, navigation }) => {
   /* ---------------- Download ---------------- */
 
   const downloadHandler = async (item, index) => {
-
-    const { id, dir, localPath } = getPaths(item, index)
-
+    if (!item?.file_path) return;
+    const { id, localPath } = getPaths(item, index);
     try {
-
-      setDownloading(id)
-
-      await ensureDir(dir)
-
-      await downloadOfflineFile(
-        `${dlUrl}/${item.file_path}`,
-        localPath,
-        { headers: { Authorization: `Bearer ${token}` } }
-      )
-
-      setDownloadedMap(p => ({ ...p, [id]: true }))
-
-      Alert.alert(t('Download complete'))
-
-    } catch {
-
-      Alert.alert('Error', 'Download failed')
-
-    } finally {
-
-      setDownloading(null)
-
-    }
-
+      await downloadLibraryFile(encodeURI(`${dlUrl}/${item.file_path}`), localPath, {
+        options: { headers: { Authorization: `Bearer ${token}` } }
+      });
+      setDownloadedMap(prev => ({ ...prev, [id]: true }));
+    } catch {}
   }
   useEffect(() => {
     ScreenOrientation.unlockAsync().catch(() => { });
@@ -316,7 +307,7 @@ const VideoPlayer = ({ route, navigation }) => {
           keyExtractor={(item, i) => String(item?.id ?? i)}
           renderItem={({ item, index }) => {
 
-            const { id } = getPaths(item, index)
+            const { id, localPath } = getPaths(item, index)
 
             const isDownloaded = !!downloadedMap[id]
 
@@ -334,38 +325,16 @@ const VideoPlayer = ({ route, navigation }) => {
                   {item?.title}
                 </Text>
 
-                <TouchableOpacity
-                  disabled={downloading === id}
+                <OfflineDownloadControl
+                  downloadKey={localPath}
+                  downloaded={isDownloaded}
+                  color={themeColor0.bgColor(1)}
+                  size={22}
                   onPress={() => {
-
-                    if (!isDownloaded) {
-
-                      if (user?.is_offline_mode == 1) {
-                        downloadHandler(item, index)
-                      } else {
-                        navigation.navigate('Subscription')
-                      }
-
-                    }
-
+                    if (offlineValid) downloadHandler(item, index);
+                    else navigation.navigate('Subscription');
                   }}
-                >
-
-                  {downloading === id ? (
-
-                    <ActivityIndicator size="small" color={themeColor0.bgColor(1)} />
-
-                  ) : isDownloaded ? (
-
-                    <Ionicons name="checkmark-circle" size={22} color={themeColor0.bgColor(1)} />
-
-                  ) : (
-
-                    <Ionicons name="download-outline" size={22} color={themeColor0.bgColor(1)} />
-
-                  )}
-
-                </TouchableOpacity>
+                />
 
                 <Text style={[
                   NewStyles.text10,

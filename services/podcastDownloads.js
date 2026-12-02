@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { runOfflineDownload, resetOfflineDownloadState } from './offlineDownloadJobs';
 import * as FileSystem from 'expo-file-system/legacy';
 import { resolveDlUrl } from './URL';
 import {
@@ -142,7 +143,17 @@ export async function getDownloadedPodcast(podcastId) {
     return records.find(record => String(record.id) === String(podcastId)) || null;
 }
 
-export async function downloadPodcast(podcast, { onProgress } = {}) {
+export function downloadPodcast(podcast, { onProgress } = {}) {
+    return runOfflineDownload(`podcast:${podcast?.id}`, (progress, job) => {
+        job.cancel = () => cancelPodcastDownload(podcast?.id);
+        return downloadPodcastFile(podcast, { onProgress: value => {
+            progress(value?.progress);
+            onProgress?.(value);
+        } });
+    });
+}
+
+async function downloadPodcastFile(podcast, { onProgress } = {}) {
     const id = String(podcast?.id ?? '');
     if (!id) throw new Error('شناسه پادکست معتبر نیست.');
     if (pendingDownloads.has(id)) throw new Error('دانلود این پادکست در حال انجام است.');
@@ -318,4 +329,5 @@ export async function deleteDownloadedPodcast(podcastId) {
         record?.local_image_uri,
     ].filter(Boolean).map(uri => FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {}))));
     await updateRecords(current => current.filter(record => String(record.id) !== id));
+    resetOfflineDownloadState(`podcast:${id}`);
 }

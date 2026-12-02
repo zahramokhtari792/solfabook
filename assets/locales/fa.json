@@ -555,6 +555,7 @@
     "This podcast is not downloaded for offline listening.": "این پادکست برای گوش دادن آفلاین دانلود نشده است.",
     "Download failed": "دانلود ناموفق بود",
     "Could not download podcast. Please try again.": "دانلود پادکست انجام نشد. لطفاً دوباره تلاش کنید.",
+    "Could not delete downloaded podcast.": "حذف پادکست دانلودشده انجام نشد.",
     "Could not load downloaded podcasts.": "بارگذاری پادکست‌های دانلودشده انجام نشد.",
     "No downloaded podcasts yet.": "هنوز پادکستی دانلود نکرده‌اید.",
     "Download podcasts to listen offline.": "برای گوش دادن بدون اینترنت، پادکست‌ها را دانلود کنید.",

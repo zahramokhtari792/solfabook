@@ -490,6 +490,7 @@
     "This podcast is not downloaded for offline listening.": "This podcast has not been downloaded for offline listening.",
     "Download failed": "Download failed",
     "Could not download podcast. Please try again.": "Could not download the podcast. Please try again.",
+    "Could not delete downloaded podcast.": "Could not delete downloaded podcast.",
     "Could not load downloaded podcasts.": "Could not load downloaded podcasts.",
     "No downloaded podcasts yet.": "No downloaded podcasts yet.",
     "Download podcasts to listen offline.": "Download podcasts to listen without an internet connection.",
