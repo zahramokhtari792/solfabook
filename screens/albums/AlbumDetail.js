@@ -25,6 +25,7 @@ import * as Linking from "expo-linking";
 import ConfirmationModal from './../../components/ConfirmationModal';
 import Avatar from '../../components/Avatar';
 import PaymentModal from '../../components/PaymentModal';
+import UsdtPurchaseButton from '../../components/UsdtPurchaseButton';
 import AlertModal from '../../components/AlertModal';
 import { LinearGradient } from 'expo-linear-gradient';
 import AudioPlayer from '../../components/AudioPlayer';
@@ -496,6 +497,18 @@ const AlbumDetail = ({ route, navigation }) => {
                                         </>}
                                 </Pressable> :
                                 <Button title={t('View File')} onPress={() => navigation.navigate('MusicPlayer', { file: data })} />}
+                            {!isMine && data?.need_subscription == 0 && (
+                                <UsdtPurchaseButton
+                                    price={data?.usdt_price}
+                                    onPress={async () => {
+                                        if (!user || !userToken) {
+                                            showModal();
+                                            return;
+                                        }
+                                        await payWithCrypto(fileId);
+                                    }}
+                                />
+                            )}
                             {data?.is_shop == 1 && <Button title={t("Get a printed copy")} customStyle={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: themeColor0.bgColor(1), marginTop: 0 }} onPress={() => {
                                 Linking.openURL(data?.pay_link ? `${data?.pay_link}` : `${mainUri}/product/${fileId}`)
                             }} textStyle={{ color: themeMode === 'dark' ? colors.text : colors.primaryText }} />}
@@ -736,7 +749,7 @@ const AlbumDetail = ({ route, navigation }) => {
                 <ConfirmationModal confirmationModal={deleteModal} setConfirmationModal={setDeleteModal} title={t('Delete comment')} action={deleteComment} message={t('Are you sure you want to delete your comment?')} />
             </View>
             <View>
-                <PaymentModal modal={paymodal} setModal={setPayModal} wallet={walletPayment} payment={gateWayPayment} crypto={() => { setPayModal(false); payWithCrypto(fileId); }} />
+                <PaymentModal modal={paymodal} setModal={setPayModal} wallet={walletPayment} payment={gateWayPayment} />
             </View>
             <View>
                 <AlertModal visible={visible}
