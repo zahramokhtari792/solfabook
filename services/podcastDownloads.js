@@ -121,8 +121,7 @@ export async function getDownloadedPodcasts() {
     }
 
     if (stale.length) {
-        // Only delete files belonging to a different account. Missing-file
-        // records are pruned without risking a concurrent replacement file.
+        // Delete invalid files only when no replacement download for that id is active.
         const filesToDelete = staleFiles.filter(record => !pendingDownloads.has(String(record?.id)));
         await Promise.all(filesToDelete.flatMap(record => [
             record?.local_audio_uri,
@@ -169,7 +168,7 @@ export async function downloadPodcast(podcast, { onProgress } = {}) {
         await FileSystem.makeDirectoryAsync(directory, { intermediates: true });
 
         const ownerKey = fingerprint(token);
-        const baseName = `${ownerKey}-${safeId(id)}`;
+        const baseName = `${ownerKey}-${safeId(id)}-${Date.now()}`;
         localAudioUri = `${directory}${baseName}${getExtension(remoteAudio)}`;
         temporaryAudioUri = `${localAudioUri}.part`;
 
@@ -251,10 +250,19 @@ export async function downloadPodcast(podcast, { onProgress } = {}) {
             file_md5: audioInfo.md5 || null,
             owner_key: ownerKey,
         };
-        await updateRecords(records => [
-            ...records.filter(item => String(item.id) !== id),
-            record,
-        ]);
+        let replacedRecords = [];
+        await updateRecords(records => {
+            replacedRecords = records.filter(item => String(item.id) === id);
+            return [
+                ...records.filter(item => String(item.id) !== id),
+                record,
+            ];
+        });
+        await Promise.all(replacedRecords.flatMap(item => [
+            item?.local_audio_uri,
+            item?.local_image_uri,
+        ].filter(uri => uri && uri !== localAudioUri && uri !== localImageUri)
+            .map(uri => FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {}))));
         await assertOfflineSubscriptionValid(token);
 
         onProgress?.({
