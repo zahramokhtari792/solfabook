@@ -8,7 +8,7 @@ import { useAppTheme } from '../../context/ThemeProvider';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import OfflineDownloadControl from '../../components/OfflineDownloadControl';
 
 const ModalPlayer = ({
@@ -31,7 +31,7 @@ const ModalPlayer = ({
     const { colors } = useAppTheme();
     const navigation = useNavigation();
     const { valid: offlineValid } = useOfflineSubscription();
-    const user = useSelector(state=>state.user?.data)
+    const user = useSelector(state => state.user?.data)
     const [pendingIndex, setPendingIndex] = useState(null);
     const [pendingPlay, setPendingPlay] = useState(false);
 
@@ -47,11 +47,12 @@ const ModalPlayer = ({
             setPendingPlay(false);
         }
     }, [musicIndex, pendingIndex, pendingPlay, playing, setPlaying]);
+    const insets = useSafeAreaInsets();
     return (
         <Modal animationType='slide' visible={visible} onRequestClose={() => {
             setVisible(false)
         }}>
-            <SafeAreaView edges={{top:'additive', bottom:'additive'}} style={[{ backgroundColor: colors.background, width: '100%', borderBottomColor: colors.border, borderBottomWidth: StyleSheet.hairlineWidth, padding: 10 }, NewStyles.row]}>
+            <View style={[{ backgroundColor: colors.background, width: '100%', borderBottomColor: colors.border, borderBottomWidth: StyleSheet.hairlineWidth, padding: 10, paddingTop: insets.top }, NewStyles.row]}>
                 <View style={[{ flex: 1, alignItems: 'flex-end' },]}>
                     <TouchableOpacity style={{ padding: 10, }} onPress={() => {
                         setVisible(false)
@@ -65,7 +66,7 @@ const ModalPlayer = ({
                 <View style={{ flex: 1 }}>
 
                 </View>
-            </SafeAreaView>
+            </View>
             <FlatList
                 style={{ backgroundColor: colors.background }}
                 data={audio}
@@ -97,7 +98,7 @@ const ModalPlayer = ({
                             }
                         }} style={[NewStyles.row, { width: '90%', alignSelf: 'center', paddingHorizontal: 10, alignItems: 'center', paddingBottom: 15, marginTop: 20, gap: 35 }]}>
                             <Text style={[NewStyles.text10, { flex: 1, textAlign: 'left' }]}>{item?.title}</Text>
-                            <View style={[NewStyles.rowWrapper, { gap: 20,  }]}>
+                            <View style={[NewStyles.rowWrapper, { gap: 20, }]}>
                                 {onDownloadTrack && (
                                     <OfflineDownloadControl
                                         downloadKey={getDownloadKey?.(item, index)}
