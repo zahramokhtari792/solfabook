@@ -461,12 +461,21 @@ const PodcastDetails = ({
     }, []);
 
     const handlePlayPress =
-        useCallback(() => {
+        useCallback(async () => {
             if (!currentData) {
                 return;
             }
 
-            if (!online && !/^file:\/\//i.test(String(currentData.local_audio_uri || ''))) {
+            const downloaded = await getDownloadedPodcast(currentData.id).catch(() => null);
+            const podcastToPlay = downloaded?.local_audio_uri
+                ? {
+                    ...currentData,
+                    local_audio_uri: downloaded.local_audio_uri,
+                    local_image_uri: downloaded.local_image_uri || null,
+                }
+                : currentData;
+
+            if (!online && !/^file:\/\//i.test(String(podcastToPlay.local_audio_uri || ''))) {
                 setError(t('This podcast is not downloaded for offline listening.'));
                 return;
             }
@@ -476,7 +485,7 @@ const PodcastDetails = ({
                 return;
             }
 
-            playPodcast(currentData);
+            playPodcast(podcastToPlay);
         }, [
             currentData,
             isCurrent,

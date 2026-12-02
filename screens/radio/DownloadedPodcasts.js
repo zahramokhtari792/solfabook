@@ -26,7 +26,7 @@ const DownloadedPodcasts = ({ navigation }) => {
     const { t } = useTranslation();
     const { colors } = useAppTheme();
     const { ready, valid } = useOfflineSubscription();
-    const { currentPodcast, stopPlayback } = useGlobalAudio();
+    const { currentPodcast, currentMedia, stopPlayback } = useGlobalAudio();
     const styles = makeStyles(colors);
     const [podcasts, setPodcasts] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -70,7 +70,7 @@ const DownloadedPodcasts = ({ navigation }) => {
                     text: t('Delete'),
                     style: 'destructive',
                     onPress: async () => {
-                        if (String(currentPodcast?.id) === String(podcast.id)) {
+                        if (currentMedia?.isOffline && String(currentPodcast?.id) === String(podcast.id)) {
                             stopPlayback();
                         }
                         await deleteDownloadedPodcast(podcast.id);
