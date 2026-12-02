@@ -12,10 +12,11 @@ const errorKey = error => {
 };
 
 export default function useTomanWalletCheckout(token, userId, locale, onPaid) {
+    const [restoreAttempt, setRestoreAttempt] = useState(0);
     const scope = useMemo(() => ({
         token, key: userId == null ? null : `toman-wallet-pending-v1:${userId}`,
-        record: null, working: false, restored: false, disposed: false,
-    }), [token, userId]);
+        record: null, working: false, restored: false, disposed: false, lastReconcileAt: 0,
+    }), [token, userId, restoreAttempt]);
     const currentScope = useRef(scope);
     currentScope.current = scope;
     const paidRef = useRef(onPaid);
@@ -69,6 +70,7 @@ export default function useTomanWalletCheckout(token, userId, locale, onPaid) {
     const check = useCallback(async (reconcile = false) => {
         if (!active() || !scope.restored || scope.working || !scope.record || !scope.token) return;
         scope.working = true;
+        if (reconcile) scope.lastReconcileAt = Date.now();
         try {
             await loadPayment(scope.record, reconcile);
         } catch (error) {
@@ -115,7 +117,9 @@ export default function useTomanWalletCheckout(token, userId, locale, onPaid) {
             if (typeof event.url === 'string' && /[?&]toman_order=/.test(event.url)) check(true);
         });
         const timer = setInterval(() => {
-            if (AppState.currentState === 'active' || AppState.currentState == null) check(false);
+            if (AppState.currentState === 'active' || AppState.currentState == null) {
+                check(Date.now() - scope.lastReconcileAt >= 30000);
+            }
         }, 10000);
         return () => {
             live = false;
@@ -153,5 +157,5 @@ export default function useTomanWalletCheckout(token, userId, locale, onPaid) {
     }, [active, loadPayment, locale, publish, save, scope]);
 
     const visibleState = state.scope === scope ? state : { ready: false, loading: false, pending: null, message: '' };
-    return { ...visibleState, pay, check };
+    return { ...visibleState, pay, check, retryRestore: () => setRestoreAttempt(value => value + 1) };
 }

@@ -22,7 +22,7 @@ const Wallet = ({ modal, setModal }) => {
     const userToken = useSelector(state => state.auth?.token)
     const user = useSelector(state => state.user?.data)
     const dispatch = useDispatch()
-    const [items] = useState([{ id: 1, name: t("30,000 T"), price: '30000' }, { id: 2, name: t("40,000 T"), price: '40000' }, { id: 3, name: t("50,000 T"), price: '50000' }, { id: 4, name: t("100,000 T"), price: '100000' }, { id: 5, name: t("150,000 T"), price: '150000' }]);
+    const items = [{ id: 1, name: t("30,000 T"), price: '30000' }, { id: 2, name: t("40,000 T"), price: '40000' }, { id: 3, name: t("50,000 T"), price: '50000' }, { id: 4, name: t("100,000 T"), price: '100000' }, { id: 5, name: t("150,000 T"), price: '150000' }];
     const [price, setPrice] = useState('');
     const checkout = useTomanWalletCheckout(userToken, user?.id, lang, () => {
         dispatch(fetchUser(userToken));
@@ -66,9 +66,11 @@ const Wallet = ({ modal, setModal }) => {
                                 <Button customStyle={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: themeColor0.bgColor(1) }} textStyle={{ color: colors.primaryText }} title={t("Cancel")} onPress={() => { setModal(false) }} />
                             </View>
                             <View style={{ width: '48%' }}>
-                                <Button title={t(checkout.pending ? "Continue wallet payment" : "Payment")}
-                                    loading={checkout.loading || !checkout.ready}
+                                <Button title={t(!checkout.ready && checkout.message ? "Try again" : checkout.pending ? "Continue wallet payment" : "Payment")}
+                                    loading={checkout.loading || (!checkout.ready && !checkout.message)}
                                     onPress={() => {
+                                        if (!checkout.ready) { checkout.retryRestore(); return; }
+                                        if (!userToken || !user?.id) { showToastOrAlert(t("For accessing your account, please sign in first.")); return; }
                                         if (checkout.pending || validTomanAmount(effectivePrice)) {
                                             checkout.pay(effectivePrice);
                                         } else {
