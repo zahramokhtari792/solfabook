@@ -60,7 +60,7 @@ const MyLibrary = () => {
       }}>
         <Tab.Screen name="MyFiles" component={MyFiles} options={{ title: t('File') }} />
         <Tab.Screen name="MyAlbum" component={MyAlbum} options={{ title: t('Album') }} />
-        {isOnline === false && <Tab.Screen name="DownloadedPodcasts" component={DownloadedPodcasts} options={{ title: t('Downloaded Podcasts') }} />}
+        {isOnline === false && <Tab.Screen name="DownloadedPodcasts" component={DownloadedPodcasts} options={{ title: t('Podcasts') }} />}
         {isOnline && <Tab.Screen name="Bookmarks" component={Bookmarks} options={{ title: t('Saved') }} />}
         {isOnline && <Tab.Screen name="MyFavorite" component={MyFavorite} options={{ title: t('Favorite') }} />}
       </Tab.Navigator>
