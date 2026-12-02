@@ -283,11 +283,6 @@ export default function AudioPlayer({
                 setLocalUri(info.uri);
                 return true;
             }
-            // Not a valid completed cache -> remove stale marker before download
-            if (done.exists) {
-                await FileSystem.deleteAsync(localDonePath, { idempotent: true });
-            }
-
             const encoded = encodeURI(remoteUri);
             const { uri: downloadedUri } = await downloadLibraryFile(encoded, localPath, { markerPath: localDonePath });
             setLocalUri(downloadedUri);

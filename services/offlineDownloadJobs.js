@@ -93,7 +93,7 @@ export function downloadLibraryFile(remote, localPath, { markerPath, options = {
             job.cancel = () => task.cancelAsync();
             await check();
             const result = await task.downloadAsync();
-            if (!result || result.status < 200 || result.status >= 300) throw new Error('Download failed');
+            if (!result || !Number.isFinite(result.status) || result.status < 200 || result.status >= 300) throw new Error('Download failed');
             const info = await FileSystem.getInfoAsync(temp);
             if (!info.exists || !(info.size > 0)) throw new Error('Empty download');
             await check();

@@ -52,7 +52,7 @@ const PDFReader = ({ route }) => {
 
   const downloadRevision = useOfflineDownloadRevision();
   const [downloadedPdf, setDownloadedPdf] = useState(false);
-  const [preferLocalPdf, setPreferLocalPdf] = useState(false);
+  const preferLocalPdf = false;
   const [localPdfUri, setLocalPdfUri] = useState(null);
 
   /* ---------------- Capture Protection ---------------- */

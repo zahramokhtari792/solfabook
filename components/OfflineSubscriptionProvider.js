@@ -10,7 +10,6 @@ import {
   OFFLINE_QUERY_KEYS, isOfflineSubscriptionValid, purgeOfflineMedia,
   readOfflineSubscription, subscribeOfflineSubscription,
 } from '../services/offlineSubscription';
-import { cancelAllPodcastDownloads } from '../services/podcastDownloads';
 import { cancelAllOfflineDownloadJobs } from '../services/offlineDownloadJobs';
 
 const OfflineSubscriptionContext = createContext({ ready: false, valid: false });
@@ -49,7 +48,7 @@ export default function OfflineSubscriptionProvider({ children }) {
       // An upgrade without a saved licence needs one online verification.
       // Keep existing downloads until that check, but deny offline playback.
       if (!valid && license?.token === token) {
-        await Promise.all([cancelAllPodcastDownloads(), cancelAllOfflineDownloadJobs()]);
+        await cancelAllOfflineDownloadJobs();
         const predicate = query => OFFLINE_QUERY_KEYS.has(query.queryKey[0]);
         await queryClient.cancelQueries({ predicate });
         queryClient.removeQueries({ predicate });

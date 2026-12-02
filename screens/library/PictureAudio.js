@@ -149,7 +149,10 @@ const PictureAudio = ({ route }) => {
 
       }
 
-      if (active) setDownloadedTracks(map)
+      if (active) setDownloadedTracks(prev => {
+        const keys = Object.keys(map);
+        return keys.length === Object.keys(prev).length && keys.every(key => prev[key] === map[key]) ? prev : map;
+      })
 
     }
 
@@ -159,6 +162,8 @@ const PictureAudio = ({ route }) => {
   }, [audio, downloadRevision])
 
   /* ---------------- Initial source ---------------- */
+
+  const currentTrackDownloaded = !!downloadedTracks[getPaths(audio[musicIndex], musicIndex).trackId];
 
   useEffect(() => {
 
@@ -176,7 +181,7 @@ const PictureAudio = ({ route }) => {
 
       const { trackId, localPath, donePath } = getPaths(current, musicIndex)
 
-      if (downloadedTracks[trackId]) {
+      if (currentTrackDownloaded) {
 
         const valid = await isValid(localPath, donePath)
 
@@ -206,7 +211,7 @@ const PictureAudio = ({ route }) => {
 
     return () => { active = false }
 
-  }, [musicIndex, downloadedTracks])
+  }, [audio, musicIndex, currentTrackDownloaded])
 
   /* ---------------- Download ---------------- */
 

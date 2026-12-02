@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import OfflineDownloadControl from '../OfflineDownloadControl';
-import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import { useAppTheme } from '../../context/ThemeProvider';
@@ -16,7 +15,6 @@ import {
 
 const PodcastDownloadButton = ({ podcast, onDownloaded, buttonStyle }) => {
     const navigation = useNavigation();
-    const { t } = useTranslation();
     const token = useSelector(state => state?.auth?.token);
     const { colors } = useAppTheme();
     const { ready, valid } = useOfflineSubscription();

@@ -51,7 +51,6 @@ const VideoPlayer = ({ route, navigation }) => {
   const [localUri, setLocalUri] = useState(null)
   const [sourceType, setSourceType] = useState('remote')
 
-  const scanRef = useRef(false)
 
   /* ---------------- Helpers ---------------- */
 
@@ -148,7 +147,10 @@ const VideoPlayer = ({ route, navigation }) => {
 
       }
 
-      if (active) setDownloadedMap(map)
+      if (active) setDownloadedMap(prev => {
+        const keys = Object.keys(map);
+        return keys.length === Object.keys(prev).length && keys.every(key => prev[key] === map[key]) ? prev : map;
+      })
 
     }
 
@@ -160,19 +162,22 @@ const VideoPlayer = ({ route, navigation }) => {
   /* ---------------- Current video source ---------------- */
 
   const currentVideo = videos[videoIndex]
+  const currentVideoDownloaded = !!downloadedMap[getPaths(currentVideo, videoIndex).id];
 
   useEffect(() => {
 
     if (!currentVideo?.file_path) return
+    let active = true;
 
     const run = async () => {
 
-      const { id, localPath } = getPaths(currentVideo, videoIndex)
+      const { localPath, metaPath } = getPaths(currentVideo, videoIndex)
 
-      if (downloadedMap[id]) {
+      if (currentVideoDownloaded) {
 
         const valid = await isValid(localPath)
 
+        if (!active) return;
         if (valid) {
 
           setLocalUri(localPath)
@@ -182,20 +187,23 @@ const VideoPlayer = ({ route, navigation }) => {
 
         } else {
 
-          await deleteCache(localPath)
+          await deleteCache(localPath, metaPath)
 
         }
 
       }
 
-      setLocalUri(null)
-      setSourceType('remote')
+      if (active) {
+        setLocalUri(null)
+        setSourceType('remote')
+      }
 
     }
 
-    run()
+    run().catch(() => {})
+    return () => { active = false };
 
-  }, [videoIndex, downloadedMap])
+  }, [videoIndex, currentVideo, currentVideoDownloaded])
 
   const remoteUri = currentVideo?.file_path
     ? `${dlUrl}/${currentVideo.file_path}`

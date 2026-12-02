@@ -176,7 +176,10 @@ const MusicPlayer = ({ route, navigation }) => {
 
       }
 
-      if (isActive()) setDownloadedTracks(next)
+      if (isActive()) setDownloadedTracks(prev => {
+        const keys = Object.keys(next);
+        return keys.length === Object.keys(prev).length && keys.every(key => prev[key] === next[key]) ? prev : next;
+      })
 
     } catch (e) { }
 
