@@ -86,7 +86,8 @@ const PodcastDownloadButton = ({ podcast, onDownloaded }) => {
             setDownloaded(record);
             onDownloaded?.(record);
         } catch (error) {
-            if (!canceledRef.current) {
+            const wasCanceled = canceledRef.current || /cancel/i.test(String(error?.message || ''));
+            if (!wasCanceled) {
                 Alert.alert(
                     t('Download failed'),
                     error?.message || t('Could not download podcast. Please try again.'),

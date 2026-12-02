@@ -473,7 +473,11 @@ const PodcastDetails = ({
                     local_audio_uri: downloaded.local_audio_uri,
                     local_image_uri: downloaded.local_image_uri || null,
                 }
-                : currentData;
+                : {
+                    ...currentData,
+                    local_audio_uri: null,
+                    local_image_uri: null,
+                };
 
             if (!online && !/^file:\/\//i.test(String(podcastToPlay.local_audio_uri || ''))) {
                 setError(t('This podcast is not downloaded for offline listening.'));
