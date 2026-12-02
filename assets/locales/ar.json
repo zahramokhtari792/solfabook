@@ -473,5 +473,6 @@
     "You have an active subscription and cannot purchase a new one.": "لديك اشتراك نشط ولا يمكنك شراء اشتراك جديد.",
     "Payment was successful.": "تم الدفع بنجاح.",
     "Payment encountered an error.": "حدث خطأ أثناء الدفع.",
-    "currency": "تومان"
+    "currency": "تومان",
+    "No common payment method for selected tracks.": "لا توجد طريقة دفع مشتركة للمقاطع المحددة. يُرجى تغيير اختيارك."
 }
