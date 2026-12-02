@@ -1,8 +1,8 @@
 import { useAppTheme } from '../../context/ThemeProvider';
 import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
-import React, { useMemo, useState } from 'react'
+import React, { useCallback, useMemo, useState } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { useNewStyles } from '../../styles/NewStyles';
+import { langIsRTL, useNewStyles } from '../../styles/NewStyles';
 import { themeColor0, themeColor1, themeColor4 } from '../../theme/Color'
 import EditIcon from '../../assets/svg/EditIcon'
 import { Image } from 'expo-image'
@@ -14,7 +14,7 @@ import { useTranslation } from 'react-i18next'
 import OptionsComponents from '../../components/OptionsComponents'
 import { fetchUser } from './../../slices/userSlice';
 import Wallet from '../../components/Wallet'
-import RewardedAdEntry from '../../components/RewardedAdEntry';
+import { useFocusEffect } from '@react-navigation/native';
 
 const Account = ({ navigation }) => {
   const user = useSelector(state => state.user?.data);
@@ -28,6 +28,10 @@ const Account = ({ navigation }) => {
     const { colors } = useAppTheme();
   const [modal, setModal] = useState(false)
   const dispatch = useDispatch()
+  const subscriptionExpired = Boolean(userToken && user?.subscription_expired === true && Number(user?.active_subscription) === 0);
+  useFocusEffect(useCallback(() => {
+    if (userToken) dispatch(fetchUser(userToken));
+  }, [dispatch, userToken]));
   return (
     <SafeAreaView edges={{ top: 'off', bottom: 'additive' }} style={[NewStyles.container, {}]}>
       <ScrollView contentContainerStyle={{ padding: '5%' }} showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={userLoading} onRefresh={() => {
@@ -65,7 +69,28 @@ const Account = ({ navigation }) => {
           </View>
 
         </View>
-        <RewardedAdEntry compact />
+        {subscriptionExpired && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('Renew subscription')}
+            onPress={() => navigation.navigate('Subscription')}
+            style={[NewStyles.row, NewStyles.border10, {
+              backgroundColor: colors.optionSurface,
+              borderColor: colors.border,
+              borderWidth: StyleSheet.hairlineWidth,
+              marginVertical: 10,
+              padding: 14,
+              gap: 12,
+            }]}
+          >
+            <Ionicons name="time-outline" size={24} color={colors.danger} />
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={NewStyles.text6}>{t('Your subscription has expired.')}</Text>
+              <Text style={NewStyles.text10}>{t('Renew subscription')}</Text>
+            </View>
+            <Ionicons name={langIsRTL(lang) ? 'chevron-back' : 'chevron-forward'} size={20} color={colors.text} />
+          </Pressable>
+        )}
         {user?.apple_check != 1 && <View style={[NewStyles.row, { gap: 10 }]}>
           <View style={{ flex: 1 }}>
             <OptionsComponents txt={t('Wallet')} icon={'wallet'} onPress={() => {
