@@ -1031,20 +1031,11 @@ const PodcastDetails = ({
                             <Ionicons name={podcast?.user_state?.is_liked ? 'heart' : 'heart-outline'} size={22} color={colors.primary} />
                         )}
                     </TouchableOpacity>
-                    {/* <TouchableOpacity
-                        style={[
-                            style.headerButton,
-                            NewStyles.center,
-                            NewStyles.border100,
-                        ]}
-                        onPress={() => { onShare() }}
-                    >
-                        <Ionicons
-                            name={'share-social'}
-                            size={22}
-                            color={colors.primary}
-                        />
-                    </TouchableOpacity> */}
+                    <PodcastDownloadButton
+                        podcast={currentData || podcast}
+                        onDownloaded={handlePodcastDownloaded}
+                        buttonStyle={[style.headerButton, NewStyles.center, NewStyles.border100]}
+                    />
                 </View>
 
 
@@ -1174,11 +1165,6 @@ const PodcastDetails = ({
                             }
                         </Text>
                     )}
-
-                    <PodcastDownloadButton
-                        podcast={currentData || podcast}
-                        onDownloaded={handlePodcastDownloaded}
-                    />
 
                     <View
                         style={[

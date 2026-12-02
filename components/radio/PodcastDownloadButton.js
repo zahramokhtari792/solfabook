@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
+import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import { useAppTheme } from '../../context/ThemeProvider';
 import { useLoginModal } from '../../context/LoginProvider';
@@ -14,7 +15,8 @@ import {
     subscribePodcastDownloads,
 } from '../../services/podcastDownloads';
 
-const PodcastDownloadButton = ({ podcast, onDownloaded }) => {
+const PodcastDownloadButton = ({ podcast, onDownloaded, buttonStyle }) => {
+    const navigation = useNavigation();
     const { t } = useTranslation();
     const token = useSelector(state => state?.auth?.token);
     const { colors } = useAppTheme();
@@ -74,10 +76,7 @@ const PodcastDownloadButton = ({ podcast, onDownloaded }) => {
             return;
         }
         if (!valid) {
-            Alert.alert(
-                t('Offline subscription required'),
-                t('A valid offline subscription is required to download podcasts.'),
-            );
+            navigation.navigate('Subscription');
             return;
         }
         if (!podcast?.audio_url || downloaded) return;
@@ -109,7 +108,7 @@ const PodcastDownloadButton = ({ podcast, onDownloaded }) => {
         }
     }, [
         downloading, podcast, token, showLoginModal, ready, valid, online,
-        t, downloaded, onDownloaded,
+        t, downloaded, onDownloaded, navigation,
     ]);
 
     if (!podcast?.audio_url) return null;
@@ -121,75 +120,36 @@ const PodcastDownloadButton = ({ podcast, onDownloaded }) => {
             : t('Download');
 
     return (
-        <View style={styles.container}>
-            <TouchableOpacity
-                activeOpacity={0.78}
-                disabled={!ready || !!downloaded}
-                onPress={handlePress}
-                style={[styles.button, downloaded && styles.completed]}
-                accessibilityRole="button"
-                accessibilityLabel={downloading ? t('Cancel download') : label}
-            >
-                {downloading ? (
-                    <ActivityIndicator size="small" color={colors.primary} />
-                ) : (
-                    <Ionicons
-                        name={downloaded ? 'checkmark-circle' : 'download-outline'}
-                        size={18}
-                        color={downloaded ? (colors.success || colors.primary) : colors.primary}
-                    />
-                )}
-                <Text style={styles.label}>
-                    {downloading ? `${label} · ${t('Cancel download')}` : label}
-                </Text>
-            </TouchableOpacity>
+        <TouchableOpacity
+            activeOpacity={0.78}
+            disabled={!ready || !!downloaded}
+            onPress={handlePress}
+            style={buttonStyle}
+            accessibilityRole="button"
+            accessibilityLabel={downloading ? `${label} · ${t('Cancel download')}` : label}
+        >
             {downloading ? (
-                <View style={styles.track}>
-                    <View style={[styles.progress, { width: `${Math.max(0, Math.min(progress, 1)) * 100}%` }]} />
-                </View>
-            ) : null}
-        </View>
+                <Text style={styles.progressLabel}>
+                    {Math.round(progress * 100)}%
+                </Text>
+            ) : (
+                <Ionicons
+                    name={downloaded ? 'checkmark-circle' : 'download-outline'}
+                    size={22}
+                    color={colors.primary}
+                />
+            )}
+        </TouchableOpacity>
     );
 };
 
 export default PodcastDownloadButton;
 
 const makeStyles = colors => StyleSheet.create({
-    container: {
-        alignSelf: 'center',
-        minWidth: 132,
-        marginTop: 8,
-        marginBottom: 4,
-    },
-    button: {
-        minHeight: 38,
-        paddingHorizontal: 14,
-        borderRadius: 20,
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: colors.border,
-        backgroundColor: colors.optionSurface,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 7,
-    },
-    completed: {
-        borderColor: colors.primary,
-    },
-    label: {
-        color: colors.text,
+    progressLabel: {
+        color: colors.primary,
         fontFamily: 'VazirThin',
-        fontSize: 12,
-    },
-    track: {
-        height: 3,
-        borderRadius: 2,
-        overflow: 'hidden',
-        backgroundColor: colors.border,
-        marginTop: 5,
-    },
-    progress: {
-        height: '100%',
-        backgroundColor: colors.primary,
+        fontSize: 11,
+        textAlign: 'center',
     },
 });
