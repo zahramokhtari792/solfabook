@@ -34,6 +34,7 @@ const AlbumCart = () => {
     const user = useSelector(state => state.user?.data)
     const [fileGalleryId, setFileGalleryId] = useState()
     const [cryptoEnabled, setCryptoEnabled] = useState(false)
+    const allTracksHaveTomanPrice = data.length > 0 && data.every(item => Number(item?.file_gallery?.discounted_price ?? item?.file_gallery?.price) > 0);
     const allTracksHaveUsdtPrice = data.length > 0 && data.every(item => Number(item?.file_gallery?.usdt_price) > 0)
     useEffect(() => { getCryptoSettings().then(settings => setCryptoEnabled(Boolean(settings?.enabled))).catch(() => setCryptoEnabled(false)); }, [])
     const { payWithCrypto } = useCryptoCheckout(userToken, () => {
@@ -132,15 +133,8 @@ const AlbumCart = () => {
     }, [])
 
     const totalPrice = () => {
-        let total = 0;
-        data?.forEach(item => {
-            if (item?.file_gallery?.discounted_price) {
-                total += Number(item?.file_gallery?.discounted_price)
-            } else {
-                total += Number(item?.file_gallery?.price)
-            }
-        })
-        return (total)
+        if (!allTracksHaveTomanPrice) return null;
+        return data.reduce((sum, item) => sum + Number(item.file_gallery.discounted_price ?? item.file_gallery.price), 0);
     }
 
     if (loader) {
@@ -173,10 +167,10 @@ const AlbumCart = () => {
                                         <Text style={[NewStyles.text10, { width: '90%', }]} >{item?.file_gallery?.title}</Text>
                                         <Text style={[NewStyles.text10, { width: '90%', }]}>{item?.publisher?.name}</Text>
                                         <View style={[NewStyles.row, { gap: 5 }]}>
-                                            <Text style={[NewStyles.title10]}>{item?.file_gallery?.discounted_price ? formatPrice(item?.file_gallery?.discounted_price) : formatPrice(item?.file_gallery?.price)} {t("currency unit")}</Text>
+                                            {Number(item?.file_gallery?.discounted_price ?? item?.file_gallery?.price) > 0 && <Text style={[NewStyles.title10]}>{formatPrice(item.file_gallery.discounted_price ?? item.file_gallery.price)} {t("currency unit")}</Text>}
                                             {Number(item?.file_gallery?.usdt_price) > 0 && <Text style={[NewStyles.text3, { marginTop: 3 }]}>{Number(item.file_gallery.usdt_price).toFixed(2)} USDT</Text>}
                                             {
-                                                item?.file_gallery?.discounted_price && <Text style={[NewStyles.text3, { textDecorationLine: 'line-through', textDecorationStyle: 'solid' }]}>{formatPrice(item?.file_gallery?.price)} {t("currency unit")}</Text>
+                                                Number(item?.file_gallery?.discounted_price) > 0 && Number(item?.file_gallery?.price) > Number(item?.file_gallery?.discounted_price) && <Text style={[NewStyles.text3, { textDecorationLine: 'line-through', textDecorationStyle: 'solid' }]}>{formatPrice(item?.file_gallery?.price)} {t("currency unit")}</Text>
                                             }
                                         </View>
                                     </View>
@@ -192,10 +186,10 @@ const AlbumCart = () => {
                 }}
             />
             {data?.length > 0 && <View style={{ width: '100%', backgroundColor: themeColor1.bgColor(0.1), paddingHorizontal: '5%', paddingTop: 20 }}>
-                <Text style={NewStyles.title10}>{t("Total price")}: {formatPrice(totalPrice())} {t("currency unit")}</Text>
+                {allTracksHaveTomanPrice && <Text style={NewStyles.title10}>{t("Total price")}: {formatPrice(totalPrice())} {t("currency unit")}</Text>}
                 {allTracksHaveUsdtPrice && <Text style={NewStyles.title10}>{t('USDT total')}: {data.reduce((sum, item) => sum + Number(item.file_gallery.usdt_price), 0).toFixed(2)} USDT</Text>}
                 <View style={[NewStyles.row, { gap: 10, }]}>
-                    <View style={{ flex: 1 }}>
+                    {allTracksHaveTomanPrice && <View style={{ flex: 1 }}>
                         <Button
                             title={t('Wallet payment')}
                             onPress={() => {
@@ -203,8 +197,8 @@ const AlbumCart = () => {
                             }}
                             loading={paymentLoader}
                         />
-                    </View>
-                    {totalPrice() > 0 && <View style={{ flex: 1 }}>
+                    </View>}
+                    {allTracksHaveTomanPrice && totalPrice() > 0 && <View style={{ flex: 1 }}>
                         <Button
                             title={t('Gateway payment')}
                             onPress={() => {

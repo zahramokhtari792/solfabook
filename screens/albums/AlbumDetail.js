@@ -66,6 +66,7 @@ const AlbumDetail = ({ route, navigation }) => {
     const [saved, setSaved] = useState(false);
     const [like, setLike] = useState(false);
     const [isMine, setIsMine] = useState(false);
+    const [hasFullAlbumPurchase, setHasFullAlbumPurchase] = useState(false);
     const [paymodal, setPayModal] = useState(false)
     const [addLoader, setAddLoader] = useState(false)
     const [fileGalleryId, setFileGalleryId] = useState()
@@ -269,6 +270,7 @@ const AlbumDetail = ({ route, navigation }) => {
                 }
 
                 setIsMine(res?.data?.is_mine == 1);
+                setHasFullAlbumPurchase(res?.data?.has_full_album_purchase == 1);
                 setMyComments(res?.data?.comment)
             })
             .catch((err) => {
@@ -376,7 +378,10 @@ const AlbumDetail = ({ route, navigation }) => {
         fetchFileComment()
         fetchTrackList()
         if (userToken) checkLikedSaved()
-        else setIsMine(false)
+        else {
+            setIsMine(false);
+            setHasFullAlbumPurchase(false);
+        }
     }, [userToken, user?.active_subscription]))
 
     useFocusEffect(useCallback(() => {
@@ -497,7 +502,7 @@ const AlbumDetail = ({ route, navigation }) => {
                                         </>}
                                 </Pressable> :
                                 <Button title={t('View File')} onPress={() => navigation.navigate('MusicPlayer', { file: data })} />}
-                            {!isMine && data?.need_subscription == 0 && (
+                            {!hasFullAlbumPurchase && data?.need_subscription == 0 && (
                                 <UsdtPurchaseButton
                                     price={data?.usdt_price}
                                     onPress={async () => {
@@ -575,7 +580,7 @@ const AlbumDetail = ({ route, navigation }) => {
                                                                 )}
                                                             </View>
                                                         </View>
-                                                        {data?.need_subscription != 1 && <TouchableOpacity disabled={addLoader} style={[{ paddingVertical: 5, width: 100, borderWidth: 1, borderColor: themeColor0.bgColor(1), borderRadius: 5 }, NewStyles.center]}
+                                                        {data?.need_subscription != 1 && (Number(item?.discounted_price ?? item?.price) > 0 || Number(item?.usdt_price) > 0) && <TouchableOpacity disabled={addLoader} style={[{ paddingVertical: 5, width: 100, borderWidth: 1, borderColor: themeColor0.bgColor(1), borderRadius: 5 }, NewStyles.center]}
                                                             onPress={() => {
                                                                 if (item?.in_cart == 0) {
                                                                     addToAlbumCart(item?.id)
@@ -587,9 +592,9 @@ const AlbumDetail = ({ route, navigation }) => {
                                                             {
                                                                 ((addLoader && fileGalleryId == item?.id)) ? <ActivityIndicator size="small" color={themeColor0.bgColor(1)} /> :
                                                                     item?.in_cart == 0 ? <View>
-                                                                        <Text style={[NewStyles.text, { color: themeMode === 'dark' ? colors.text : colors.primaryText }]}>{formatPrice(item?.discounted_price || item?.price)} {t("currency unit")}</Text>
-                                                            {Number(item?.usdt_price) > 0 && <Text style={[NewStyles.text3, { marginTop: 3 }]}>{Number(item.usdt_price).toFixed(2)} USDT</Text>}
-                                                                        {item?.discounted_price && <Text style={[NewStyles.text3, { textDecorationStyle: 'solid', textDecorationLine: 'line-through', fontSize: 12, textAlign: 'center' }]}>{formatPrice(item?.price)} {t("currency unit")}</Text>}
+                                                                        {Number(item?.discounted_price ?? item?.price) > 0 && <Text style={[NewStyles.text, { color: themeMode === 'dark' ? colors.text : colors.primaryText }]}>{formatPrice(item?.discounted_price ?? item?.price)} {t("currency unit")}</Text>}
+                                                                        {Number(item?.usdt_price) > 0 && <Text style={[NewStyles.text3, { marginTop: 3 }]}>{Number(item.usdt_price).toFixed(2)} USDT</Text>}
+                                                                        {Number(item?.discounted_price) > 0 && Number(item?.price) > Number(item?.discounted_price) && <Text style={[NewStyles.text3, { textDecorationStyle: 'solid', textDecorationLine: 'line-through', fontSize: 12, textAlign: 'center' }]}>{formatPrice(item?.price)} {t("currency unit")}</Text>}
                                                                     </View> :
                                                                         <Ionicons
                                                                             name={"cart-outline"}
