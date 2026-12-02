@@ -52,7 +52,8 @@ const ModalPlayer = ({
         <Modal animationType='slide' visible={visible} onRequestClose={() => {
             setVisible(false)
         }}>
-            <View style={[{ backgroundColor: colors.background, width: '100%', borderBottomColor: colors.border, borderBottomWidth: StyleSheet.hairlineWidth, padding: 10, paddingTop: insets.top }, NewStyles.row]}>
+
+            <View style={[{ backgroundColor: colors.background, width: '100%', borderBottomColor: colors.border, borderBottomWidth: StyleSheet.hairlineWidth, padding: 10, paddingTop: insets.top + 10 }, NewStyles.row]}>
                 <View style={[{ flex: 1, alignItems: 'flex-end' },]}>
                     <TouchableOpacity style={{ padding: 10, }} onPress={() => {
                         setVisible(false)
