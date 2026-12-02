@@ -429,5 +429,21 @@
     "radioEpisodeCount_other": "{{formattedCount}} ئەڵقە",
     "radioPodcastCount_one": "{{formattedCount}} پۆدکاست",
     "radioPodcastCount_other": "{{formattedCount}} پۆدکاست",
-    "Episodes": "ئەڵقەکان"
+    "Episodes": "ئەڵقەکان",
+    "Downloaded Podcasts": "پۆدکاستە داگیراوەکان",
+    "Download": "داگرتن",
+    "Downloaded": "داگیراوە",
+    "Downloading": "لە دابەزاندندایە",
+    "Cancel download": "هەڵوەشاندنەوەی داگرتن",
+    "Offline subscription required": "بەشداریی ئۆفلاین پێویستە",
+    "A valid offline subscription is required to download podcasts.": "بۆ داگرتنی پۆدکاست، بەشدارییەکی ئۆفلاینی بەردەوام پێویستە.",
+    "This podcast is not downloaded for offline listening.": "ئەم پۆدکاستە بۆ گوێگرتن بەبێ ئینتەرنێت داونەگیراوە.",
+    "Download failed": "داگرتن سەرکەوتوو نەبوو",
+    "Could not download podcast. Please try again.": "داگرتنی پۆدکاست نەکرا. تکایە دووبارە هەوڵ بدەرەوە.",
+    "Could not load downloaded podcasts.": "بارکردنی پۆدکاستە داگیراوەکان نەکرا.",
+    "No downloaded podcasts yet.": "هێشتا هیچ پۆدکاستێک داونەگیراوە.",
+    "Download podcasts to listen offline.": "پۆدکاستەکان دابگرە بۆ گوێگرتن بەبێ ئینتەرنێت.",
+    "Delete downloaded podcast?": "سڕینەوەی پۆدکاستی داگیراو؟",
+    "Are you sure you want to delete this downloaded podcast?": "دڵنیایت لە سڕینەوەی ئەم پۆدکاستە لەسەر ئامێرەکەت؟",
+    "Delete": "سڕینەوە"
 }

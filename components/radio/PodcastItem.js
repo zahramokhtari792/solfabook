@@ -15,7 +15,7 @@ const PodcastItem = ({ podcast, onPress }) => {
     const { colors } = useAppTheme();
     const styles = useMemo(() => makeStyles(colors), [colors]);
     const playCount = usePodcastPlayCount(podcast?.id, podcast?.play_count);
-    const image = resolveDlUrl(podcast?.image_url);
+    const image = podcast?.local_image_uri || resolveDlUrl(podcast?.image_url);
     const publishedDate = formatJalaliDate(podcast?.published_at, lang);
 
     return (

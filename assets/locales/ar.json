@@ -456,5 +456,21 @@
     "radioPodcastCount_two": "{{formattedCount}} بودكاست",
     "radioPodcastCount_few": "{{formattedCount}} بودكاست",
     "radioPodcastCount_many": "{{formattedCount}} بودكاست",
-    "radioPodcastCount_other": "{{formattedCount}} بودكاست"
+    "radioPodcastCount_other": "{{formattedCount}} بودكاست",
+    "Downloaded Podcasts": "البودكاستات التي تم تنزيلها",
+    "Download": "تنزيل",
+    "Downloaded": "تم التنزيل",
+    "Downloading": "جارٍ التنزيل",
+    "Cancel download": "إلغاء التنزيل",
+    "Offline subscription required": "يلزم اشتراك دون اتصال",
+    "A valid offline subscription is required to download podcasts.": "يلزم اشتراك صالح دون اتصال لتنزيل البودكاست.",
+    "This podcast is not downloaded for offline listening.": "لم يتم تنزيل هذا البودكاست للاستماع دون اتصال.",
+    "Download failed": "فشل التنزيل",
+    "Could not download podcast. Please try again.": "تعذر تنزيل البودكاست. يرجى المحاولة مرة أخرى.",
+    "Could not load downloaded podcasts.": "تعذر تحميل قائمة البودكاست التي تم تنزيلها.",
+    "No downloaded podcasts yet.": "لم يتم تنزيل أي بودكاست بعد.",
+    "Download podcasts to listen offline.": "نزّل البودكاست للاستماع إليه دون اتصال بالإنترنت.",
+    "Delete downloaded podcast?": "حذف البودكاست الذي تم تنزيله؟",
+    "Are you sure you want to delete this downloaded podcast?": "هل أنت متأكد من إزالة هذا البودكاست من جهازك؟",
+    "Delete": "حذف"
 }

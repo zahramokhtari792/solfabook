@@ -479,5 +479,21 @@
     "Back": "Back",
     "phone": "phone",
     "email": "email",
-    "Failed to send verification code.": "Failed to send verification code."
+    "Failed to send verification code.": "Failed to send verification code.",
+    "Downloaded Podcasts": "Downloaded Podcasts",
+    "Download": "Download",
+    "Downloaded": "Downloaded",
+    "Downloading": "Downloading",
+    "Cancel download": "Cancel download",
+    "Offline subscription required": "Offline subscription required",
+    "A valid offline subscription is required to download podcasts.": "A valid offline subscription is required to download podcasts.",
+    "This podcast is not downloaded for offline listening.": "This podcast has not been downloaded for offline listening.",
+    "Download failed": "Download failed",
+    "Could not download podcast. Please try again.": "Could not download the podcast. Please try again.",
+    "Could not load downloaded podcasts.": "Could not load downloaded podcasts.",
+    "No downloaded podcasts yet.": "No downloaded podcasts yet.",
+    "Download podcasts to listen offline.": "Download podcasts to listen without an internet connection.",
+    "Delete downloaded podcast?": "Delete downloaded podcast?",
+    "Are you sure you want to delete this downloaded podcast?": "Are you sure you want to remove this podcast from your device?",
+    "Delete": "Delete"
 }

@@ -157,6 +157,7 @@ const OfflineMusicPlayer = withOfflineSubscription(MusicPlayer);
 const OfflineVideoPlayer = withOfflineSubscription(VideoPlayer);
 const OfflinePictureAudio = withOfflineSubscription(PictureAudio);
 const OfflineLibrary = withOfflineSubscription(OfflineStack);
+const OfflinePodcastDetails = withOfflineSubscription(PodcastDetails);
 const Stack = createNativeStackNavigator();
 export default function App() {
   // Allow landscape only when a player explicitly requests it.
@@ -210,7 +211,7 @@ export default function App() {
                             <Stack.Screen name='MainLayout' component={MainLayout} options={{ headerShown: false, gestureEnabled: false, headerShadowVisible: false }} />
                             <Stack.Screen name='PodCategory' component={PodCategory} options={{ header: () => { return (<BackHeader />) } }} />
                             <Stack.Screen name='Podcasts' component={Podcasts} options={{ header: () => { return (<BackHeader />) } }} />
-                            <Stack.Screen name='PodcastDetails' component={PodcastDetails} getId={({ params }) => { const id = params?.podcastId ?? params?.podcast?.id; return id == null ? undefined : String(id); }} options={{ headerShown: false }} />
+                            <Stack.Screen name='PodcastDetails' component={OfflinePodcastDetails} getId={({ params }) => { const id = params?.podcastId ?? params?.podcast?.id; return id == null ? undefined : String(id); }} options={{ headerShown: false }} />
                             <Stack.Screen name='FavoritePodcasts' component={FavoritePodcasts} options={{ header: () => { return (<BackHeader />) } }} />
                             <Stack.Screen name='Categories' component={Categories} options={{ header: () => { return (<BackHeader />) } }} />
                             <Stack.Screen name='Language' component={Language} options={{ header: () => { return (<BackHeader />) } }} />

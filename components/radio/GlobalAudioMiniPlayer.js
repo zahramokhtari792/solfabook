@@ -26,7 +26,7 @@ const GlobalAudioMiniPlayer = ({ bottomOffset = 90, onOpen, visible = true }) =>
 
     if (!currentPodcast || !visible) return null;
     const progress = duration > 0 ? Math.min(Math.max(currentTime / duration, 0), 1) : 0;
-    const imageUrl = resolveDlUrl(currentPodcast?.image_url);
+    const imageUrl = currentPodcast?.local_image_uri || resolveDlUrl(currentPodcast?.image_url);
 
     return (
         <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
