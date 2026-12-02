@@ -458,6 +458,7 @@
     "This podcast is not downloaded for offline listening.": "Bu podcast çevrimdışı dinlemek için indirilmedi.",
     "Download failed": "İndirme başarısız",
     "Could not download podcast. Please try again.": "Podcast indirilemedi. Lütfen tekrar deneyin.",
+    "Could not delete downloaded podcast.": "İndirilen podcast silinemedi.",
     "Could not load downloaded podcasts.": "İndirilen podcast'ler yüklenemedi.",
     "No downloaded podcasts yet.": "Henüz indirilmiş podcast yok.",
     "Download podcasts to listen offline.": "İnternet bağlantısı olmadan dinlemek için podcast'leri indirin.",

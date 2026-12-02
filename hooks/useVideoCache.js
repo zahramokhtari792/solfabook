@@ -1,5 +1,6 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import axios from 'axios';
+import { downloadLibraryFile } from '../services/offlineDownloadJobs';
 import { dlUrl } from '../services/URL';
 
 export const getVideoCachePaths = (item, index) => {
@@ -69,8 +70,8 @@ export const downloadVideo = async (item, index, token) => {
   const remoteUri = `${dlUrl}/${item.file_path}`;
   const { localPath, metaPath } = getVideoCachePaths(item, index);
 
-  const result = await FileSystem.downloadAsync(remoteUri, localPath, {
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined
+  const result = await downloadLibraryFile(remoteUri, localPath, {
+    options: { headers: token ? { Authorization: `Bearer ${token}` } : undefined }
   });
   const size = (await FileSystem.getInfoAsync(localPath)).size;
 

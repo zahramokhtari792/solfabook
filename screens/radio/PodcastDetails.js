@@ -767,24 +767,6 @@ const PodcastDetails = ({
         ],
     );
 
-    const handlePodcastDownloaded = useCallback(record => {
-        if (!record?.id) return;
-        setPodcast(previous => previous && String(previous.id) === String(record.id)
-            ? {
-                ...previous,
-                local_audio_uri: record.local_audio_uri,
-                local_image_uri: record.local_image_uri || null,
-            }
-            : previous);
-        updateCurrentPodcast(previous => previous && String(previous.id) === String(record.id)
-            ? {
-                ...previous,
-                local_audio_uri: record.local_audio_uri,
-                local_image_uri: record.local_image_uri || null,
-            }
-            : previous);
-    }, [updateCurrentPodcast]);
-
     const canSeek =
         isCurrent &&
         loaded &&
@@ -1033,7 +1015,6 @@ const PodcastDetails = ({
                     </TouchableOpacity>
                     <PodcastDownloadButton
                         podcast={currentData || podcast}
-                        onDownloaded={handlePodcastDownloaded}
                         buttonStyle={[style.headerButton, NewStyles.center, NewStyles.border100]}
                     />
                 </View>

@@ -1,3 +1,4 @@
+import { useOfflineSubscription } from '../../../../components/OfflineSubscriptionProvider';
 import React from 'react';
 import { View, TouchableOpacity, Text, ActivityIndicator } from 'react-native';
 import { FontAwesome, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -6,6 +7,7 @@ import BackArrowIcon from './../../../../assets/svg/BackArrowIcon';
 import SearchIcon from './../../../../assets/svg/SearchIcon';
 import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
+import OfflineDownloadControl from '../../../../components/OfflineDownloadControl';
 
 const PdfReaderHeader = ({
     NewStyles,
@@ -30,35 +32,26 @@ const PdfReaderHeader = ({
     onBack,
     downloadedPdf,
     downloadPdf,
-    downloadingPdf
+    pdfDownloadKey
 }) => {
 
     const user = useSelector(state => state.user?.data);
     const navigation = useNavigation();
+    const { valid: offlineValid } = useOfflineSubscription();
     return (
         <View style={[styles.header, NewStyles.rowWrapper]}>
             <View style={[NewStyles.row, { flex: 1, flexWrap: 'wrap' }]}>
-                <TouchableOpacity
+                <OfflineDownloadControl
                     style={styles.iconButton}
+                    downloadKey={pdfDownloadKey}
+                    downloaded={downloadedPdf}
+                    color={themeColor0.bgColor(1)}
+                    size={24}
                     onPress={() => {
-                        if (!downloadedPdf) {
-                            if (user?.is_offline_mode == 1) {
-                                downloadPdf();
-                            } else {
-                                navigation.navigate('Subscription');
-                            }
-                        }
+                        if (pdfDownloadKey ? offlineValid : user?.is_offline_mode == 1) downloadPdf?.();
+                        else navigation.navigate('Subscription');
                     }}
-                    disabled={downloadingPdf}
-                >
-                    {downloadingPdf ? (
-                        <ActivityIndicator size="small" color={themeColor0.bgColor(1)} />
-                    ) : downloadedPdf ? (
-                        <Ionicons name="checkmark-circle" size={24} color={themeColor0.bgColor(1)} />
-                    ) : (
-                        <Ionicons name="download-outline" size={24} color={themeColor0.bgColor(1)} />
-                    )}
-                </TouchableOpacity>
+                />
                 <TouchableOpacity
                     style={[styles.iconButton, drawingMode && styles.iconButtonActive]}
                     onPress={onToggleDrawingMode}

@@ -678,6 +678,35 @@ export const GlobalAudioProvider = ({ children }) => {
         updateCurrentPodcast,
     ]);
 
+    // Freeze podcast notification metadata for the lifetime of the selected
+    // source. Download completion or like/detail updates must not reload Video.
+    const podcastNativeSource = useMemo(() => {
+        if (!source) return null;
+        const media = currentMediaRef.current;
+        const podcast = currentPodcastRef.current;
+        if (media?.type !== 'podcast') return null;
+        return {
+            ...source,
+            metadata: {
+                title: media.title || podcast?.title || 'Solfabook',
+                artist: podcast?.presenter?.name || podcast?.author?.name || 'Solfacast',
+                subtitle: podcast?.series?.title || 'Solfacast',
+                imageUri: (media.isOffline && podcast?.local_image_uri)
+                    || resolveDlUrl(podcast?.image_url) || undefined,
+            },
+        };
+    }, [source]);
+    // Keep the existing library metadata behavior unchanged.
+    const nativeSource = currentMedia?.type === 'podcast' ? podcastNativeSource : {
+        ...source,
+        metadata: currentMedia ? {
+            title: currentMedia.title || currentPodcast?.title || 'Solfabook',
+            artist: currentMedia.track?.artist || currentMedia.track?.author?.name || currentMedia.track?.author || currentMedia.track?.publisher_name || 'Solfabook',
+            subtitle: currentMedia.track?.album_title || currentMedia.track?.collection_title || undefined,
+            imageUri: resolveDlUrl(currentMedia.artworkUri || currentMedia.track?.image_url || currentMedia.track?.image_path || currentMedia.track?.cover_image_path) || undefined,
+        } : undefined,
+    };
+
     const engineKey = currentMedia && source?.uri
         ? currentMedia.type + ':' + source.uri
         : null;
@@ -689,21 +718,7 @@ export const GlobalAudioProvider = ({ children }) => {
                     <Video
                         key={engineKey}
                         ref={engineRef}
-                        source={{
-                            ...source,
-                            metadata: currentMedia ? {
-                                title: currentMedia.title || currentPodcast?.title || 'Solfabook',
-                                artist: currentMedia.type === 'podcast'
-                                    ? (currentPodcast?.presenter?.name || currentPodcast?.author?.name || 'Solfacast')
-                                    : (currentMedia.track?.artist || currentMedia.track?.author?.name || currentMedia.track?.author || currentMedia.track?.publisher_name || 'Solfabook'),
-                                subtitle: currentMedia.type === 'podcast'
-                                    ? (currentPodcast?.series?.title || 'Solfacast')
-                                    : (currentMedia.track?.album_title || currentMedia.track?.collection_title || undefined),
-                                imageUri: currentMedia.type === 'podcast'
-                                    ? (currentPodcast?.local_image_uri || resolveDlUrl(currentPodcast?.image_url) || undefined)
-                                    : (resolveDlUrl(currentMedia.artworkUri || currentMedia.track?.image_url || currentMedia.track?.image_path || currentMedia.track?.cover_image_path) || undefined),
-                            } : undefined,
-                        }}
+                        source={nativeSource}
                         style={styles.engine}
                         audioOnly
                         paused={!playbackStatus.playing}

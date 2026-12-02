@@ -1,7 +1,7 @@
-import { downloadOfflineFile } from '../../services/offlineSubscription';
+import { downloadLibraryFile } from '../../services/offlineDownloadJobs';
+import { useOfflineDownloadRevision } from '../../hooks/useOfflineDownloads';
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Text,
   View,
@@ -47,7 +47,7 @@ const PictureAudio = ({ route }) => {
   const [initialSourceType, setInitialSourceType] = useState('remote')
   const [initialReady, setInitialReady] = useState(false)
 
-  const scanRef = useRef(false)
+  const downloadRevision = useOfflineDownloadRevision()
 
   /* ---------------- Screen protection ---------------- */
 
@@ -105,7 +105,7 @@ const PictureAudio = ({ route }) => {
 
   const getPaths = (item, index) => {
 
-    const trackId = item?.id ?? index
+    const trackId = item?.id ?? item?.file_gallery_id ?? index
 
     const dir = `${FileSystem.documentDirectory}audio-cache/`
 
@@ -131,9 +131,9 @@ const PictureAudio = ({ route }) => {
 
   useEffect(() => {
 
-    if (!audio.length || scanRef.current) return
+    if (!audio.length) return
 
-    scanRef.current = true
+    let active = true
 
     const run = async () => {
 
@@ -149,15 +149,21 @@ const PictureAudio = ({ route }) => {
 
       }
 
-      setDownloadedTracks(map)
+      if (active) setDownloadedTracks(prev => {
+        const keys = Object.keys(map);
+        return keys.length === Object.keys(prev).length && keys.every(key => prev[key] === map[key]) ? prev : map;
+      })
 
     }
 
-    run()
+    run().catch(() => {})
+    return () => { active = false }
 
-  }, [audio])
+  }, [audio, downloadRevision])
 
   /* ---------------- Initial source ---------------- */
+
+  const currentTrackDownloaded = !!downloadedTracks[getPaths(audio[musicIndex], musicIndex).trackId];
 
   useEffect(() => {
 
@@ -175,7 +181,7 @@ const PictureAudio = ({ route }) => {
 
       const { trackId, localPath, donePath } = getPaths(current, musicIndex)
 
-      if (downloadedTracks[trackId]) {
+      if (currentTrackDownloaded) {
 
         const valid = await isValid(localPath, donePath)
 
@@ -205,38 +211,17 @@ const PictureAudio = ({ route }) => {
 
     return () => { active = false }
 
-  }, [musicIndex, downloadedTracks])
+  }, [audio, musicIndex, currentTrackDownloaded])
 
   /* ---------------- Download ---------------- */
 
   const downloadTrack = async (item, index) => {
-
-    const { trackId, dir, localPath, donePath } = getPaths(item, index)
-
+    if (!item?.file_path) return;
+    const { trackId, localPath, donePath } = getPaths(item, index);
     try {
-
-      await FileSystem.makeDirectoryAsync(dir, { intermediates: true })
-
-      await downloadOfflineFile(
-        encodeURI(`${dlUrl}/${item.file_path}`),
-        localPath
-      )
-
-      await FileSystem.writeAsStringAsync(donePath, 'ok')
-
-      setDownloadedTracks(prev => ({
-        ...prev,
-        [trackId]: true
-      }))
-
-      Alert.alert(t('Download complete'))
-
-    } catch (e) {
-
-      console.log('Download error', e?.message)
-
-    }
-
+      await downloadLibraryFile(encodeURI(`${dlUrl}/${item.file_path}`), localPath, { markerPath: donePath });
+      setDownloadedTracks(prev => ({ ...prev, [trackId]: true }));
+    } catch {}
   }
 
   if (isLoading && !data) {
@@ -316,6 +301,7 @@ const PictureAudio = ({ route }) => {
         setPlaying={setPlaying}
         downloadedTracks={downloadedTracks}
         onDownloadTrack={downloadTrack}
+        getDownloadKey={(item, index) => getPaths(item, index).localPath}
         onPreferLocal={(trackId) =>
           setPreferLocalMap(prev => ({ ...prev, [trackId]: true }))
         }
