@@ -448,5 +448,6 @@
     "radioEpisodeCount_other": "{{formattedCount}} bölüm",
     "radioPodcastCount_one": "{{formattedCount}} podcast",
     "radioPodcastCount_other": "{{formattedCount}} podcast",
-    "USDT total": "USDT toplamı"
+    "USDT total": "USDT toplamı",
+    "Buy with USDT": "USDT ile satın al"
 }
