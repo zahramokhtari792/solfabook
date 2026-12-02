@@ -42,6 +42,15 @@ function fingerprint(value) {
     return (hash >>> 0).toString(16);
 }
 
+function recordKey(record) {
+    return [
+        record?.owner_key,
+        record?.id,
+        record?.local_audio_uri,
+        record?.downloaded_at,
+    ].map(value => String(value ?? '')).join('|');
+}
+
 async function readRecords() {
     await writes;
     try {
@@ -52,15 +61,26 @@ async function readRecords() {
     }
 }
 
-async function writeRecords(records) {
-    const operation = writes.catch(() => {}).then(() => (
-        AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(records))
-    ));
+// Read-modify-write is serialized so parallel downloads cannot overwrite each
+// other's metadata when they finish at nearly the same time.
+async function updateRecords(updater) {
+    const operation = writes.catch(() => {}).then(async () => {
+        let current = [];
+        try {
+            const parsed = JSON.parse(await AsyncStorage.getItem(STORAGE_KEY));
+            current = Array.isArray(parsed) ? parsed : [];
+        } catch {}
+
+        const next = updater(current);
+        await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        return next;
+    });
     writes = operation.catch(() => {});
-    await operation;
+    const result = await operation;
     listeners.forEach(listener => {
         try { listener(); } catch {}
     });
+    return result;
 }
 
 export function subscribePodcastDownloads(listener) {
@@ -74,10 +94,12 @@ export async function getDownloadedPodcasts() {
     const stored = await readRecords();
     const valid = [];
     const stale = [];
+    const staleFiles = [];
 
     for (const record of stored) {
         if (record?.owner_key !== ownerKey) {
             stale.push(record);
+            staleFiles.push(record);
             continue;
         }
         try {
@@ -89,12 +111,15 @@ export async function getDownloadedPodcasts() {
         }
     }
 
-    if (stale.length || valid.length !== stored.length) {
-        await Promise.all(stale.flatMap(record => [
+    if (stale.length) {
+        // Only delete files belonging to a different account. Missing-file
+        // records are pruned without risking a concurrent replacement file.
+        await Promise.all(staleFiles.flatMap(record => [
             record?.local_audio_uri,
             record?.local_image_uri,
         ].filter(Boolean).map(uri => FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {}))));
-        await writeRecords(valid);
+        const staleKeys = new Set(stale.map(recordKey));
+        await updateRecords(records => records.filter(record => !staleKeys.has(recordKey(record))));
     }
 
     return valid.sort((a, b) => (
@@ -119,7 +144,6 @@ export async function downloadPodcast(podcast, { onProgress } = {}) {
     let localAudioUri = null;
     let temporaryAudioUri = null;
     let localImageUri = null;
-    let previousRecords = [];
 
     try {
         const token = await assertOfflineSubscriptionValid();
@@ -133,11 +157,10 @@ export async function downloadPodcast(podcast, { onProgress } = {}) {
         const directory = getDirectory();
         await FileSystem.makeDirectoryAsync(directory, { intermediates: true });
 
-        const baseName = safeId(id);
+        const ownerKey = fingerprint(token);
+        const baseName = `${ownerKey}-${safeId(id)}`;
         localAudioUri = `${directory}${baseName}${getExtension(remoteAudio)}`;
         temporaryAudioUri = `${localAudioUri}.part`;
-        previousRecords = await readRecords();
-        const ownerKey = fingerprint(token);
 
         await FileSystem.deleteAsync(temporaryAudioUri, { idempotent: true });
         task = await createOfflineDownloadResumable(
@@ -210,11 +233,10 @@ export async function downloadPodcast(podcast, { onProgress } = {}) {
             file_size: Number(audioInfo.size) || 0,
             owner_key: ownerKey,
         };
-        const nextRecords = [
-            ...previousRecords.filter(item => String(item.id) !== id),
+        await updateRecords(records => [
+            ...records.filter(item => String(item.id) !== id),
             record,
-        ];
-        await writeRecords(nextRecords);
+        ]);
         await assertOfflineSubscriptionValid(token);
 
         onProgress?.({
@@ -230,8 +252,9 @@ export async function downloadPodcast(podcast, { onProgress } = {}) {
         if (audioReplaced && localAudioUri) {
             await FileSystem.deleteAsync(localAudioUri, { idempotent: true }).catch(() => {});
             if (localImageUri) await FileSystem.deleteAsync(localImageUri, { idempotent: true }).catch(() => {});
-            const current = await readRecords().catch(() => previousRecords);
-            await writeRecords(current.filter(item => String(item.id) !== id)).catch(() => {});
+            await updateRecords(records => records.filter(item => (
+                String(item.id) !== id || item.local_audio_uri !== localAudioUri
+            ))).catch(() => {});
         }
         throw error;
     } finally {
@@ -263,11 +286,12 @@ export async function cancelAllPodcastDownloads() {
 
 export async function deleteDownloadedPodcast(podcastId) {
     const id = String(podcastId);
+    await cancelPodcastDownload(id);
     const records = await readRecords();
     const removed = records.filter(record => String(record.id) === id);
     await Promise.all(removed.flatMap(record => [
         record?.local_audio_uri,
         record?.local_image_uri,
     ].filter(Boolean).map(uri => FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {}))));
-    await writeRecords(records.filter(record => String(record.id) !== id));
+    await updateRecords(current => current.filter(record => String(record.id) !== id));
 }
