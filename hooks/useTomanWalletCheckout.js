@@ -62,7 +62,7 @@ export default function useTomanWalletCheckout(token, userId, locale, onPaid) {
             ? await getWalletPayment(scope.token, record.order_id)
             : await createWalletPayment(scope.token, { amount_toman: record.amount_toman, request_key: record.request_key, locale: record.locale });
         const pending = await apply(payment, record);
-        if (!active() || !pending || !reconcile || !['pending', 'verified'].includes(pending.status)) return pending;
+        if (!active() || !pending || !reconcile || !['pending', 'verified', 'initiated'].includes(pending.status)) return pending;
         const refreshed = await refreshWalletPayment(scope.token, pending.order_id);
         return apply(refreshed, scope.record);
     }, [active, apply, scope]);
