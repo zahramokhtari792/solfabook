@@ -545,5 +545,6 @@
     "phone": "شماره موبایل",
     "email": "ایمیل",
     "Failed to send verification code.": "ارسال کد تأیید ناموفق بود.",
-    "USDT total": "مجموع قیمت تتری"
+    "USDT total": "مجموع قیمت تتری",
+    "Buy with USDT": "خرید با تتر"
 }
