@@ -1,3 +1,4 @@
+import { useOfflineSubscription } from '../../components/OfflineSubscriptionProvider';
 import { ActivityIndicator, FlatList, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import React, { useEffect, useMemo, useState } from 'react'
 import { Ionicons } from '@expo/vector-icons';
@@ -8,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import OfflineDownloadControl from '../../components/OfflineDownloadControl';
 
 const ModalPlayer = ({
     visible,
@@ -17,7 +19,7 @@ const ModalPlayer = ({
     setMusicIndex,
     playing,
     setPlaying,
-    downloadingTrackId,
+    getDownloadKey,
     downloadedTracks,
     onDownloadTrack,
     onPreferLocal,
@@ -28,6 +30,7 @@ const ModalPlayer = ({
     const NewStyles = useNewStyles(lang);
     const { colors } = useAppTheme();
     const navigation = useNavigation();
+    const { valid: offlineValid } = useOfflineSubscription();
     const user = useSelector(state=>state.user?.data)
     const [pendingIndex, setPendingIndex] = useState(null);
     const [pendingPlay, setPendingPlay] = useState(false);
@@ -77,7 +80,6 @@ const ModalPlayer = ({
                 renderItem={({ item, index }) => {
                     const trackId = item?.id ?? item?.file_gallery_id ?? index;
                     const isDownloaded = !!downloadedTracks?.[trackId];
-                    const isDownloadingTrack = downloadingTrackId === trackId;
                     return (
                         <TouchableOpacity onPress={() => {
                             setMusicIndex(index);
@@ -97,29 +99,19 @@ const ModalPlayer = ({
                             <Text style={[NewStyles.text10, { flex: 1, textAlign: 'left' }]}>{item?.title}</Text>
                             <View style={[NewStyles.rowWrapper, { gap: 20,  }]}>
                                 {onDownloadTrack && (
-                                    <TouchableOpacity
-                                        disabled={isDownloadingTrack}
+                                    <OfflineDownloadControl
+                                        downloadKey={getDownloadKey?.(item, index)}
+                                        downloaded={isDownloaded}
+                                        color={colors.text}
+                                        size={18}
                                         onPress={() => {
-                                            if (isDownloaded) {
-                                                onPreferLocal && onPreferLocal(trackId);
-                                            } else {
-                                                if (user?.is_offline_mode == 1) {
-                                                    onDownloadTrack(item, index);
-                                                } else {
-                                                    navigation.navigate('Subscription');
-                                                }
+                                            if (offlineValid) onDownloadTrack(item, index);
+                                            else {
+                                                setVisible(false);
+                                                navigation.navigate('Subscription');
                                             }
                                         }}
-                                        style={{ width: 20, aspectRatio: 1, alignItems: 'center', justifyContent: 'center' }}
-                                    >
-                                        {isDownloadingTrack ? (
-                                            <ActivityIndicator size="small" color={colors.text} />
-                                        ) : isDownloaded ? (
-                                            <Ionicons name="checkmark-circle" color={colors.text} size={18} />
-                                        ) : (
-                                            <Ionicons name="download-outline" color={colors.text} size={18} />
-                                        )}
-                                    </TouchableOpacity>
+                                    />
                                 )}
                                 <View style={{ width: 20, aspectRatio: 1, alignItems: 'center', justifyContent: 'center' }}>
                                     {pendingIndex === index ? (

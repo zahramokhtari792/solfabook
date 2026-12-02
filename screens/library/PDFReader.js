@@ -1,7 +1,7 @@
-import { downloadOfflineFile } from '../../services/offlineSubscription';
+import { downloadLibraryFile } from '../../services/offlineDownloadJobs';
+import { useOfflineDownloadRevision } from '../../hooks/useOfflineDownloads';
 import {
   ActivityIndicator,
-  Alert,
   Platform,
   SafeAreaView,
   StyleSheet,
@@ -50,7 +50,7 @@ const PDFReader = ({ route }) => {
   const [visible, setVisible] = useState(false);
   const [playing, setPlaying] = useState(false);
 
-  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const downloadRevision = useOfflineDownloadRevision();
   const [downloadedPdf, setDownloadedPdf] = useState(false);
   const [preferLocalPdf, setPreferLocalPdf] = useState(false);
   const [localPdfUri, setLocalPdfUri] = useState(null);
@@ -112,6 +112,7 @@ const PDFReader = ({ route }) => {
 
   const data = useMemo(() => fileData?.file_pdf || [], [fileData]);
   const audio = useMemo(() => fileData?.file_audio || [], [fileData]);
+  const pdfDownloadKey = data?.[0]?.file_path ? `${FileSystem.documentDirectory}pdf-cache/${id}_${data[0].file_path.split('/').pop()}` : null;
 
   /* ---------------- Cookie ---------------- */
 
@@ -146,53 +147,26 @@ const PDFReader = ({ route }) => {
         const info = await FileSystem.getInfoAsync(localPath);
         const done = await FileSystem.getInfoAsync(donePath);
 
-        if (active && info.exists && done.exists) {
-          setDownloadedPdf(true);
-          setLocalPdfUri(info.uri);
+        if (active) {
+          setDownloadedPdf(Boolean(info.exists && done.exists));
+          setLocalPdfUri(info.exists && done.exists ? info.uri : null);
         }
       } catch (e) {}
     })();
 
     return () => { active = false };
-  }, [data]);
+  }, [data, downloadRevision]);
 
   /* ---------------- Download PDF ---------------- */
 
   const downloadPdf = async () => {
-    if (downloadingPdf) return;
-    if (!data?.[0]?.file_path) return;
-
+    if (!pdfDownloadKey) return;
     try {
-      setDownloadingPdf(true);
-
-      const fileName = data[0].file_path.split('/').pop();
-      const cacheDir = `${FileSystem.documentDirectory}pdf-cache/`;
-      const localPath = `${cacheDir}${id}_${fileName}`;
-      const donePath = `${localPath}.complete`;
-
-      await FileSystem.makeDirectoryAsync(cacheDir, { intermediates: true });
-
-      const encoded = encodeURI(`${dlUrl}/${data[0].file_path}`);
-      const result = await downloadOfflineFile(encoded, localPath);
-
-      if (result.status < 200 || result.status >= 300) {
-        throw new Error('Download failed');
-      }
-
-      await FileSystem.writeAsStringAsync(donePath, 'ok');
-
+      const result = await downloadLibraryFile(encodeURI(`${dlUrl}/${data[0].file_path}`), pdfDownloadKey, { markerPath: pdfDownloadKey + '.complete' });
       setDownloadedPdf(true);
       setLocalPdfUri(result.uri);
-
-      Alert.alert(t('Download complete'), t('Use local PDF now?'), [
-        { text: t('No'), style: 'cancel' },
-        { text: t('Yes'), onPress: () => setPreferLocalPdf(true) },
-      ]);
-
-    } catch (e) {} 
-    finally {
-      setDownloadingPdf(false);
-    }
+      // Do not reload the open reader or interrupt its current page after saving.
+    } catch {}
   };
 
   /* ---------------- Loader ---------------- */
@@ -236,7 +210,7 @@ const PDFReader = ({ route }) => {
         <PDFReaderWebView
           downloadedPdf={downloadedPdf}
           downloadPdf={downloadPdf}
-          downloadingPdf={downloadingPdf}
+          pdfDownloadKey={pdfDownloadKey}
           route={{
             params: {
               pdfUrl: `${dlUrl}/${data?.[0]?.file_path}`,

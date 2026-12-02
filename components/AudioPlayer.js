@@ -1,4 +1,4 @@
-import { downloadOfflineFile } from '../services/offlineSubscription';
+import { downloadLibraryFile } from '../services/offlineDownloadJobs';
 import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView, Platform } from 'react-native';
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import Slider from '@react-native-community/slider';
@@ -289,8 +289,7 @@ export default function AudioPlayer({
             }
 
             const encoded = encodeURI(remoteUri);
-            const { uri: downloadedUri } = await downloadOfflineFile(encoded, localPath);
-            await FileSystem.writeAsStringAsync(localDonePath, 'ok', { encoding: FileSystem.EncodingType.UTF8 });
+            const { uri: downloadedUri } = await downloadLibraryFile(encoded, localPath, { markerPath: localDonePath });
             setLocalUri(downloadedUri);
             return true;
         } catch (e) {
@@ -300,12 +299,6 @@ export default function AudioPlayer({
                 localPath,
                 error: e?.message ?? e,
             });
-            try {
-                await FileSystem.deleteAsync(localPath, { idempotent: true });
-                await FileSystem.deleteAsync(localDonePath, { idempotent: true });
-            } catch (cleanupErr) {
-                // ignore cleanup errors
-            }
             setLoadingErr('Audio download error');
             return false;
         } finally {

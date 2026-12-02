@@ -36,7 +36,7 @@ const CHUNK_SIZE = 500 * 1024;
  * <PDFReaderWebView route={{ params: { pdfUrl: 'https://example.com/file.pdf', id: 'unique-id' } }} />
  */
 
-const PDFReaderWebView = ({ route, downloadedPdf, downloadPdf, downloadingPdf }) => {
+const PDFReaderWebView = ({ route, downloadedPdf, downloadPdf, pdfDownloadKey }) => {
     const params = route?.params;
     const userToken = useSelector(state => state.auth?.token);
     const [data, setData] = useState()
@@ -1960,7 +1960,7 @@ const PDFReaderWebView = ({ route, downloadedPdf, downloadPdf, downloadingPdf })
                 onBack={() => navigation.goBack()}
                 downloadedPdf={downloadedPdf}
                 downloadPdf={downloadPdf}
-                downloadingPdf={downloadingPdf}
+                pdfDownloadKey={pdfDownloadKey}
             />
 
             {showSearch && (
