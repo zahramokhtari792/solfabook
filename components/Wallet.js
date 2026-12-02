@@ -1,16 +1,15 @@
-import { Alert, FlatList, KeyboardAvoidingView, Modal, Platform, StyleSheet, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native'
-import React, { useEffect, useState } from 'react'
-import * as Linking from "expo-linking";
+import { FlatList, KeyboardAvoidingView, Modal, Platform, StyleSheet, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native'
+import React, { useState } from 'react'
 import { themeColor0, themeColor1, themeColor10, themeColor4 } from '../theme/Color';
 import { useNewStyles, langIsRTL } from '../styles/NewStyles';
 import { useAppTheme } from '../context/ThemeProvider';
 import { useTranslation } from 'react-i18next';
 import Button from './Button';
-import TransparentButton from './TransparentButton';
-import { uri } from '../services/URL';
 import { fetchUser } from '../slices/userSlice';
 import { useDispatch, useSelector } from 'react-redux';
 import { showToastOrAlert } from '../helpers/Common';
+import useTomanWalletCheckout from '../hooks/useTomanWalletCheckout';
+import { normalizeTomanAmount, validTomanAmount } from '../services/tomanPayments';
 
 const Wallet = ({ modal, setModal }) => {
 
@@ -25,53 +24,22 @@ const Wallet = ({ modal, setModal }) => {
     const dispatch = useDispatch()
     const [items] = useState([{ id: 1, name: t("30,000 T"), price: '30000' }, { id: 2, name: t("40,000 T"), price: '40000' }, { id: 3, name: t("50,000 T"), price: '50000' }, { id: 4, name: t("100,000 T"), price: '100000' }, { id: 5, name: t("150,000 T"), price: '150000' }]);
     const [price, setPrice] = useState('');
-    const [loading, setLoading] = useState(false)
+    const checkout = useTomanWalletCheckout(userToken, user?.id, lang, () => {
+        dispatch(fetchUser(userToken));
+        setPrice('');
+        setModal(false);
+        showToastOrAlert(t('Your wallet has been successfully topped up.'));
+    });
+    const effectivePrice = checkout.pending ? String(checkout.pending.amount_toman) : price;
+    const inputLocked = !!checkout.pending || checkout.loading || !checkout.ready;
 
     const item = ({ item }) => {
         return (
-            <TouchableOpacity style={[styles.price, price == item.price && { backgroundColor: themeColor0.bgColor(1), borderColor: themeColor0.bgColor(1) }]} onPress={() => setPrice(item.price)}>
-                <Text style={[NewStyles.text1, price == item.price && { color: themeColor4.bgColor(1) }]}>{item.name}</Text>
+            <TouchableOpacity style={[styles.price, effectivePrice == item.price && { backgroundColor: themeColor0.bgColor(1), borderColor: themeColor0.bgColor(1) }]} disabled={inputLocked} onPress={() => setPrice(item.price)}>
+                <Text style={[NewStyles.text1, effectivePrice == item.price && { color: themeColor4.bgColor(1) }]}>{item.name}</Text>
             </TouchableOpacity >
         );
     }
-    const redirectUrl = Linking.createURL("/?");
-
-
-    const increaseWallet = async () => {
-        try {
-            let result = await Linking.openURL(`${uri}/wallet/increase?linkingUri=${redirectUrl}&amount=${price}&userId=${user?.id}`);
-            let redirectData;
-            if (result.url) {
-                redirectData = Linking.parse(result.url);
-            }
-        } catch (error) {
-            setLoading(false);
-        } finally {
-
-        }
-    }
-
-    const handleRedirect = (event) => {
-        const { queryParams } = Linking.parse(event?.url);
-
-        if (queryParams?.status == 'success') {
-            dispatch(fetchUser(userToken))
-            showToastOrAlert(t('Your wallet has been successfully topped up.'))
-            setLoading(false);
-        } else if (queryParams?.status == 'failed') {
-            showToastOrAlert(t('The payment encountered an error.'))
-            setLoading(false);
-        }
-        setModal(false)
-    };
-
-    useEffect(() => {
-        const listener = Linking.addEventListener('url', handleRedirect);
-
-        return () => {
-            listener.remove(); // موقع unmount شدن کامپوننت، لیسنر حذف میشه
-        };
-    }, []);
     return (
         <Modal animationType='slide' visible={modal} transparent={true} onRequestClose={() => {
             setModal(false)
@@ -84,27 +52,29 @@ const Wallet = ({ modal, setModal }) => {
                             {t('Recharge wallet')}
                         </Text>
                         <View style={{ height: 80, paddingVertical: 20, }}>
-                            <FlatList horizontal inverted={langIsRTL(lang)} style={{}} showsHorizontalScrollIndicator={false} key={items.id} keyExtractor={items.id} data={items} renderItem={item} />
+                            <FlatList horizontal inverted={langIsRTL(lang)} style={{}} showsHorizontalScrollIndicator={false} keyExtractor={entry => String(entry.id)} data={items} renderItem={item} />
                         </View>
 
                         <Text style={NewStyles.text10}>
                             {t('Enter your desired amount.')}
                         </Text>
-                        <TextInput style={[NewStyles.textInput, NewStyles.text, NewStyles.border10, NewStyles.shadow, { width: '90%', fontFamily: langIsRTL(lang) ? 'VazirBold' : 'VazirThin', }, Platform.OS === 'web' && NewStyles.noZoomInput]} keyboardType='phone-pad' placeholder={`10,000 ${t("currency unit")}`} placeholderTextColor={colors.textMuted} value={price?.toString()?.replace(/\B(?=(\d{3})+(?!\d))/g, ",")} onChangeText={(text) => setPrice(text?.replace(/,/g, ""))} />
+                        <TextInput style={[NewStyles.textInput, NewStyles.text, NewStyles.border10, NewStyles.shadow, { width: '90%', fontFamily: langIsRTL(lang) ? 'VazirBold' : 'VazirThin', }, Platform.OS === 'web' && NewStyles.noZoomInput]} editable={!inputLocked} keyboardType='number-pad' placeholder={`10,000 ${t("currency unit")}`} placeholderTextColor={colors.textMuted} value={effectivePrice.replace(/\B(?=(\d{3})+(?!\d))/g, ",")} onChangeText={text => setPrice(normalizeTomanAmount(text))} />
 
+                        {!!checkout.message && <Text accessibilityLiveRegion="polite" style={[NewStyles.text10, { textAlign: 'center', paddingHorizontal: 16 }]}>{t(checkout.message)}</Text>}
                         <View style={{ flexDirection: 'row', width: '70%', justifyContent: 'space-between' }}>
                             <View style={{ width: '48%' }}>
                                 <Button customStyle={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: themeColor0.bgColor(1) }} textStyle={{ color: colors.primaryText }} title={t("Cancel")} onPress={() => { setModal(false) }} />
                             </View>
                             <View style={{ width: '48%' }}>
-                                <Button title={t("Payment")} onPress={async () => {
-                                    if (price >= 10000) {
-                                        increaseWallet()
-                                    } else {
-                                        showToastOrAlert(t('The minimum allowed amount is 10,000 Tomans.'))
-                                    }
-                                }
-                                } />
+                                <Button title={t(checkout.pending ? "Continue wallet payment" : "Payment")}
+                                    loading={checkout.loading || !checkout.ready}
+                                    onPress={() => {
+                                        if (checkout.pending || validTomanAmount(effectivePrice)) {
+                                            checkout.pay(effectivePrice);
+                                        } else {
+                                            showToastOrAlert(t('Enter an integer amount between 10,000 and 100,000,000 Tomans.'));
+                                        }
+                                    }} />
                             </View>
                         </View>
 
@@ -160,7 +130,7 @@ const styles = StyleSheet.create({
 
     modal: {
         height: '35%',
-        minHeight: 300,
+        minHeight: 340,
         width: '100%',
         backgroundColor: themeColor4.bgColor(1),
         alignItems: "center",
