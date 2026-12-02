@@ -446,5 +446,6 @@
     "You have an active subscription and cannot purchase a new one.": "بەشداریکردنێکی چالاکت هەیە و ناتوانیت بەشداریکردنێکی نوێ بکڕیت.",
     "Payment was successful.": "پارەدان بە سەرکەوتوویی ئەنجام درا.",
     "Payment encountered an error.": "لە کاتی پارەدان هەڵەیەک ڕوویدا.",
-    "currency": "تمەن"
+    "currency": "تمەن",
+    "No common payment method for selected tracks.": "پارچە هەڵبژێردراوەکان ڕێگایەکی هاوبەشی پارەدانیان نییە. تکایە هەڵبژاردەکەت بگۆڕە."
 }
