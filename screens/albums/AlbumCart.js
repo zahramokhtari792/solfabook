@@ -17,6 +17,7 @@ import { fetchUser } from '../../slices/userSlice';
 import PaymentModal from '../../components/PaymentModal';
 import { useCryptoCheckout } from '../../hooks/useCryptoCheckout';
 import { getCryptoSettings } from '../../services/cryptoPayments';
+import { queryClient } from '../../lib/queryClient';
 import * as Linking from "expo-linking";
 
 const AlbumCart = () => {
@@ -38,9 +39,17 @@ const AlbumCart = () => {
     const allTracksHaveUsdtPrice = data.length > 0 && data.every(item => Number(item?.file_gallery?.usdt_price) > 0);
     const canPayWithToman = allTracksHaveTomanPrice;
     const canPayWithCrypto = cryptoEnabled && allTracksHaveUsdtPrice;
-    const hasCommonPaymentMethod = canPayWithToman || canPayWithCrypto;
+    const hasCommonPaymentMethod = allTracksHaveTomanPrice || allTracksHaveUsdtPrice;
+    const refreshPurchasedAlbums = () => {
+        queryClient.invalidateQueries({ queryKey: ['my-albums', userToken] });
+        queryClient.invalidateQueries({
+            predicate: ({ queryKey }) => queryKey[0] === 'music-player-files' &&
+                queryKey[3] === userToken && String(queryKey[2]).startsWith('album-tracks'),
+        });
+    };
     useEffect(() => { getCryptoSettings().then(settings => setCryptoEnabled(Boolean(settings?.enabled))).catch(() => setCryptoEnabled(false)); }, [])
     const { payWithCrypto } = useCryptoCheckout(userToken, () => {
+        refreshPurchasedAlbums();
         fetchAlbumCarts();
         dispatch(fetchUser(userToken));
         navigation.navigate('MainLayout', { screen: 'MyLibrary', params: { screen: 'MyAlbum' } });
@@ -50,6 +59,7 @@ const AlbumCart = () => {
         console.log(queryParams);
 
         if (queryParams?.status == 'OK' && queryParams?.type == 'cart_pay') {
+            refreshPurchasedAlbums();
             fetchAlbumCarts()
             showToastOrAlert(t("Payment was successful."))
             navigation.navigate('MainLayout', { screen: 'MyLibrary', params: { screen: 'MyAlbum' } })
@@ -120,6 +130,7 @@ const AlbumCart = () => {
         axios.post(`${uri}/walletAlbumCartPayment`, {}, { headers: { 'Accept': 'application/json', 'Authorization': `Bearer ${userToken}` } })
             .then((res) => {
                 console.log(res?.data);
+                refreshPurchasedAlbums();
                 showToastOrAlert(t("Payment was successful."))
                 navigation.navigate('MainLayout', { screen: 'MyLibrary', params: { screen: 'MyAlbum' } })
             })
@@ -192,6 +203,7 @@ const AlbumCart = () => {
                 {allTracksHaveTomanPrice && <Text style={NewStyles.title10}>{t("Total price")}: {formatPrice(totalPrice())} {t("currency unit")}</Text>}
                 {allTracksHaveUsdtPrice && <Text style={NewStyles.title10}>{t('USDT total')}: {data.reduce((sum, item) => sum + Number(item.file_gallery.usdt_price), 0).toFixed(2)} USDT</Text>}
                 {!hasCommonPaymentMethod && <Text style={[NewStyles.text3, { marginTop: 8, marginBottom: 4, textAlign: 'center' }]}>{t('No common payment method for selected tracks.')}</Text>}
+                {allTracksHaveUsdtPrice && !allTracksHaveTomanPrice && !cryptoEnabled && <Text style={[NewStyles.text3, { marginTop: 8, marginBottom: 4, textAlign: 'center' }]}>{t('Crypto payment unavailable')}</Text>}
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between' }}>
                     {canPayWithToman && <View style={{ flexGrow: 1, flexBasis: 0, minWidth: 96 }}>
                         <Button title={t('Wallet payment')} customStyle={{ marginVertical: 8, paddingHorizontal: 4 }} textStyle={{ fontSize: 11, lineHeight: 15, textAlign: 'center', flexShrink: 1 }} onPress={walletPayment} loading={paymentLoader} />
