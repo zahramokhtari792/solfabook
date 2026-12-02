@@ -1,6 +1,6 @@
 import { useAppTheme } from '../../context/ThemeProvider';
-import { Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, Image, KeyboardAvoidingView, Platform, RefreshControl } from 'react-native'
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { Alert, AppState, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, Image, KeyboardAvoidingView, Platform, RefreshControl } from 'react-native'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNewStyles, langIsRTL } from '../../styles/NewStyles';
 import axios from 'axios';
 import { dlUrl, imageUri, mainUri, uri } from '../../services/URL';
@@ -32,6 +32,7 @@ import * as Linking from "expo-linking";
 import ConfirmationModal from './../../components/ConfirmationModal';
 import Avatar from '../../components/Avatar';
 import PaymentModal from '../../components/PaymentModal';
+import UsdtPurchaseButton from '../../components/UsdtPurchaseButton';
 import { useCryptoCheckout } from '../../hooks/useCryptoCheckout';
 import AlertModal from '../../components/AlertModal';
 import { fetchUser } from '../../slices/userSlice';
@@ -54,6 +55,12 @@ const FileDetail = ({ route, navigation }) => {
     const [message, setemessage] = useState('');
     const insets = useSafeAreaInsets();
     const [isMine, setIsMine] = useState(false)
+    const ownershipScope = userToken ? JSON.stringify([userToken, fileId]) : null;
+    const ownershipScopeRef = useRef(ownershipScope);
+    ownershipScopeRef.current = ownershipScope;
+    const ownershipRequestRef = useRef(0);
+    const [checkedOwnershipScope, setCheckedOwnershipScope] = useState(null);
+    const ownershipReady = !userToken || checkedOwnershipScope === ownershipScope;
     const { t } = useTranslation()
     const mood = [{ id: 1, name: t("Usefull") }, { id: 2, name: t("Fruitful") }, { id: 3, name: t("Fascinating") }, { id: 4, name: t('Informative') }]
     const [useful, setUseful] = useState(0);
@@ -74,6 +81,8 @@ const FileDetail = ({ route, navigation }) => {
     const [myComment, setMyComments] = useState()
     const dispatch = useDispatch()
     const { payWithCrypto } = useCryptoCheckout(userToken, () => {
+        setPayModal(false);
+        checkLikedSaved();
         dispatch(fetchUser(userToken));
         queryClient.invalidateQueries({ queryKey: ['my-files'] });
         queryClient.invalidateQueries({ queryKey: ['my-albums'] });
@@ -275,8 +284,12 @@ const FileDetail = ({ route, navigation }) => {
 
 
     const checkLikedSaved = () => {
-        axios.post(`${uri}/checkLikedSaved`, { id: fileId }, { headers: { 'Accept': 'application/json', 'Authorization': `Bearer ${userToken}` } })
+        if (!userToken || !fileId) return;
+        const requestId = ++ownershipRequestRef.current;
+        const scope = ownershipScope;
+        return axios.post(`${uri}/checkLikedSaved`, { id: fileId }, { headers: { 'Accept': 'application/json', 'Authorization': `Bearer ${userToken}` } })
             .then((res) => {
+                if (requestId !== ownershipRequestRef.current || scope !== ownershipScopeRef.current) return;
                 if (res?.data?.liked == 1) {
                     setLike(true)
                 } else {
@@ -294,6 +307,7 @@ const FileDetail = ({ route, navigation }) => {
                 }
 
                 setMyComments(res?.data?.comment)
+                setCheckedOwnershipScope(scope);
             })
             .catch((err) => {
                 console.log(err, 'ss');
@@ -374,11 +388,6 @@ const FileDetail = ({ route, navigation }) => {
             })
     }
 
-    useEffect(() => {
-        if (userToken) {
-            checkLikedSaved();
-        }
-    }, [userToken])
 
     useFocusEffect(
         React.useCallback(() => {
@@ -394,7 +403,20 @@ const FileDetail = ({ route, navigation }) => {
     useFocusEffect(useCallback(() => {
         fetchFileDetail()
         fetchFileComment()
-    }, []))
+        if (userToken) checkLikedSaved();
+        else {
+            setIsMine(false);
+            setCheckedOwnershipScope(null);
+        }
+        const subscription = AppState.addEventListener('change', state => {
+            if (state === 'active' && userToken) checkLikedSaved();
+        });
+        return () => {
+            subscription.remove();
+            ownershipRequestRef.current++;
+        };
+    }, [fileId, userToken, user?.active_subscription]))
+    const ownsFile = Boolean(userToken && ownershipReady && isMine);
     if (loader) {
         return (
             <Loader />
@@ -518,7 +540,7 @@ const FileDetail = ({ route, navigation }) => {
                                 </Pressable>
                             }
 
-                            {!isMine && <Pressable style={[styles.button, NewStyles.center, NewStyles.shadow, NewStyles.border8,]} onPress={() => {
+                            {ownershipReady && !ownsFile && <Pressable style={[styles.button, NewStyles.center, NewStyles.shadow, NewStyles.border8,]} onPress={() => {
                                 if (user && userToken) {
                                     if (data?.need_subscription == 1 && user?.active_subscription == 0) {
                                         navigation.navigate('Subscription');
@@ -554,7 +576,19 @@ const FileDetail = ({ route, navigation }) => {
                                     </View>}
 
                             </Pressable>}
-                            {isMine &&
+                            {ownershipReady && !ownsFile && data?.need_subscription == 0 && (
+                                <UsdtPurchaseButton
+                                    price={data?.usdt_price}
+                                    onPress={async () => {
+                                        if (!user || !userToken) {
+                                            showModal();
+                                            return;
+                                        }
+                                        await payWithCrypto(fileId);
+                                    }}
+                                />
+                            )}
+                            {ownsFile &&
                                 <Button
                                     customStyle={{ marginTop: 0 }}
                                     title={t("View File")}
@@ -778,7 +812,7 @@ const FileDetail = ({ route, navigation }) => {
                 <ConfirmationModal confirmationModal={deleteModal} setConfirmationModal={setDeleteModal} title={t('Delete comment')} action={deleteComment} message={t('Are you sure you want to delete your comment?')} />
             </View>
             <View>
-                <PaymentModal modal={paymodal} setModal={setPayModal} wallet={walletPayment} payment={gateWayPayment} crypto={() => { setPayModal(false); payWithCrypto(fileId); }} />
+                <PaymentModal modal={paymodal} setModal={setPayModal} wallet={walletPayment} payment={gateWayPayment} />
             </View>
             <View>
                 <AlertModal visible={visible}

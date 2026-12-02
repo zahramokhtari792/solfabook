@@ -16,6 +16,8 @@ import { fetchUser } from '../../slices/userSlice';
 import SubscriptionPaymentModal from '../../components/SubscriptionPaymentModal';
 import * as Linking from "expo-linking";
 import RewardedAdPanel from '../../components/RewardedAdPanel';
+import PaymentModal from '../../components/PaymentModal';
+import { useCryptoCheckout } from '../../hooks/useCryptoCheckout';
 
 export default function Subscription() {
 
@@ -31,6 +33,10 @@ export default function Subscription() {
     const [subscriptionId, setSubscriptionId] = useState();
     const userToken = useSelector(state => state?.auth?.token);
     const user = useSelector(state => state?.user?.data);
+    const { payWithCrypto } = useCryptoCheckout(userToken, () => {
+        dispatch(fetchUser(userToken));
+        setPaymentModal(false);
+    });
 
     const [data, setData] = useState([]);
     const fetchData = async () => {
@@ -130,7 +136,7 @@ export default function Subscription() {
                     }} />
                 )}
             />
-            <SubscriptionPaymentModal title={t("Buy subscription")} gatewayPayment={subscriptionPayment} walletPayment={subscriptionWalletPayment} message={'کدام روش پرداخت را ترجیح می دهید؟'} paymentModal={paymentModal} setPaymentModal={setPaymentModal} />
+            <PaymentModal modal={paymentModal} setModal={setPaymentModal} payment={subscriptionPayment} wallet={subscriptionWalletPayment} crypto={() => { setPaymentModal(false); payWithCrypto({ subscription_id: subscriptionId }); }} />
         </View>
     )
 }
