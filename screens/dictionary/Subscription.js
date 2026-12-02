@@ -129,7 +129,7 @@ const Subscription = ({ navigation }) => {
         )
     }
     return (
-        <SafeAreaView style={NewStyles.container}>
+        <SafeAreaView style={NewStyles.container} edges={{top:"off", bottom:"additive"}}>
             <FlatList
                 contentContainerStyle={[styles.contentContainerStyle, NewStyles.center, { gap: 10, paddingVertical: 10 }]}
                 showsVerticalScrollIndicator={false}
