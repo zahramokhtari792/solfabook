@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import makeStyles, { useNewStyles } from '../../styles/NewStyles'
 import axios from 'axios'
 import { uri } from '../../services/URL'
-import { handleError, showToastOrAlert } from '../../helpers/Common'
+import { formatPrice, handleError, showToastOrAlert } from '../../helpers/Common'
 import { useDispatch, useSelector } from 'react-redux'
 import { fetchUser } from '../../slices/userSlice'
 import SubscriptionItem from '../../components/SubscriptionItem'
@@ -15,7 +15,9 @@ import { useLoginModal } from '../../context/LoginProvider'
 import PaymentModal from '../../components/PaymentModal'
 import Loader from '../../components/Loader'
 import { useCryptoCheckout } from '../../hooks/useCryptoCheckout'
-import * as Linking from "expo-linking";
+import useTomanCheckout from '../../hooks/useTomanCheckout';
+import { validSubscriptionPurchase } from '../../services/tomanPayments';
+import Button from '../../components/Button';
 import RewardedAdPanel from '../../components/RewardedAdPanel';
 import { useFocusEffect } from '@react-navigation/native'
 
@@ -40,6 +42,18 @@ const Subscription = ({ navigation }) => {
     const lang = i18n.resolvedLanguage ?? i18n.language ?? 'en';
     const NewStyles = useNewStyles(lang);
     const dispatch = useDispatch()
+    const selectedPlan = data.find(item => String(item.id) === String(subscriptionId));
+    const purchase = { subscription_id: selectedPlan?.id, amount_toman: selectedPlan?.discounted_price ?? selectedPlan?.price };
+    const canPayToman = validSubscriptionPurchase(purchase);
+    const checkout = useTomanCheckout('subscription', token, user?.id, lang, () => {
+        setPaymentModal(false);
+        dispatch(fetchUser(token));
+        showToastOrAlert(t('Subscription successfully purchased and activated.'));
+        if (navigation.isFocused() && navigation.canGoBack()) navigation.goBack();
+    });
+
+    const pendingPlan = checkout.pending ? data.find(item => Number(item.id) === checkout.pending.subscription_id) : null;
+    const requiresReview = checkout.message === 'Subscription payment requires support review.';
 
     const fetchData = async () => {
         try {
@@ -54,21 +68,10 @@ const Subscription = ({ navigation }) => {
         }
     };
 
-    const subscriptionPayment = async (url) => {
-        try {
-            // addLinkingListener();
-            let result = await Linking.openURL(
-                // We add `?` at the end of the URL since the test backend that is used
-                // just appends `authToken=<token>` to the URL provided.
-                `${uri}/subscription_buy?linkingUri=${Linking.createURL("/?")}&subscriptionId=${subscriptionId}&userId=${user?.id}`
-            );
-            let redirectData;
-            if (result?.url) {
-                redirectData = Linking.parse(result.url);
-            }
-        } catch (error) {
-            //
-        }
+    const subscriptionPayment = async () => {
+        if (checkout.loading || !checkout.ready) return;
+        setPaymentModal(false);
+        await checkout.pay(purchase);
     };
 
     const subscriptionWalletPayment = () => {
@@ -88,28 +91,6 @@ const Subscription = ({ navigation }) => {
                 dispatch(fetchUser(token))
             })
     }
-    const handleRedirect = (event) => {
-        let data = Linking.parse(event?.url);
-        if (data?.queryParams?.Status == 'OK' && data?.queryParams?.type == 'subscription') {
-            showToastOrAlert(t('Subscription successfully purchased and activated.'))
-            navigation.goBack()
-        }
-        if (data?.queryParams?.Status === 'NOK' && data?.queryParams?.type == 'subscription') {
-            showToastOrAlert(t('Payment encountered an error.'))
-        }
-        if (data?.queryParams?.Status === 'Forbidden' && data?.queryParams?.type == 'subscription') {
-            showToastOrAlert(t(data?.queryParams?.message))
-            navigation.goBack()
-        }
-        dispatch(fetchUser(token))
-    };
-    useEffect(() => {
-        const listener = Linking.addEventListener('url', handleRedirect);
-
-        return () => {
-            listener.remove(); // موقع unmount شدن کامپوننت، لیسنر حذف میشه
-        };
-    }, []);
     useFocusEffect(useCallback(() => {
         if (token) {
 
@@ -134,7 +115,13 @@ const Subscription = ({ navigation }) => {
                 contentContainerStyle={[styles.contentContainerStyle, NewStyles.center, { gap: 10, paddingVertical: 10 }]}
                 showsVerticalScrollIndicator={false}
                 refreshControl={<RefreshControl colors={[themeColor0.bgColor(1)]} progressBackgroundColor={themeColor1.bgColor(1)} refreshing={refreshing} onRefresh={() => { setRefreshing(true) }} />}
-                ListHeaderComponent={<RewardedAdPanel onRewardGranted={() => token && dispatch(fetchUser(token))} />}
+                ListHeaderComponent={<View>
+                    <RewardedAdPanel onRewardGranted={() => token && dispatch(fetchUser(token))} />
+                    {!!checkout.message && <Text style={[NewStyles.text10, { textAlign: 'center', paddingHorizontal: 16 }]} accessibilityLiveRegion="polite">{t(checkout.message)}</Text>}
+                    {!!checkout.pending && <Text style={[NewStyles.text10, { textAlign: 'center', paddingHorizontal: 16 }]}>{pendingPlan?.title ? `${pendingPlan.title} — ` : ''}{formatPrice(checkout.pending.amount_toman)} {t('currency unit')}</Text>}
+                    {!!checkout.pending && !requiresReview && <Button title={t('Continue subscription payment')} loading={checkout.loading} onPress={() => checkout.pay()} />}
+                    {!checkout.ready && !!checkout.message && <Button title={t('Try again')} onPress={checkout.retryRestore} />}
+                </View>}
                 ListEmptyComponent={<BlankScreen />}
                 data={data}
 
@@ -142,8 +129,9 @@ const Subscription = ({ navigation }) => {
                 keyExtractor={(item) => item?.id?.toString()}
                 renderItem={({ item, index }) => (
                     <SubscriptionItem item={item} onPress={() => {
-                        if (user) {
-
+                        if (user && token) {
+                            if (checkout.pending) { showToastOrAlert(t(requiresReview ? 'Subscription payment requires support review.' : 'Subscription payment is awaiting confirmation.')); return; }
+                            if (!checkout.ready || checkout.loading) return;
                             if (user?.active_subscription == 1) {
 
                                 showToastOrAlert(t('You have an active subscription and cannot purchase a new one.'))
@@ -162,8 +150,8 @@ const Subscription = ({ navigation }) => {
                 <PaymentModal
                     modal={paymentModal}
                     setModal={setPaymentModal}
-                    wallet={subscriptionWalletPayment}
-                    payment={() => { subscriptionPayment() }}
+                    wallet={canPayToman ? subscriptionWalletPayment : undefined}
+                    payment={canPayToman ? subscriptionPayment : undefined}
                     crypto={() => {
                         setPaymentModal(false);
                         payWithCrypto({ subscription_id: subscriptionId });
