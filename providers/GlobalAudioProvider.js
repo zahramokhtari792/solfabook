@@ -483,7 +483,7 @@ export const GlobalAudioProvider = ({ children }) => {
     // Buffering, seeking and pause/resume reuse the same key.
     const registerConfirmedPodcastPlay = useCallback(eventSource => {
         const media = currentMediaRef.current;
-        if (media?.type !== 'podcast' || sourceRef.current !== eventSource || !online) return;
+        if (media?.type !== 'podcast' || sourceRef.current !== eventSource) return;
 
         let session = playSessionRef.current;
         if (!session || session.source !== eventSource) {
@@ -493,6 +493,7 @@ export const GlobalAudioProvider = ({ children }) => {
                 clientUuid: makeClientUuid(),
                 pending: false,
                 registered: false,
+                waitingForNetwork: false,
             };
             playSessionRef.current = session;
         }
@@ -501,6 +502,11 @@ export const GlobalAudioProvider = ({ children }) => {
         // Read the latest token from the existing store, not from a stale closure.
         const token = store.getState()?.auth?.token;
         if (!token || session.pending || session.registered) return;
+        if (!online) {
+            session.waitingForNetwork = true;
+            return;
+        }
+        session.waitingForNetwork = false;
         session.pending = true;
 
         registerPodcastPlay({
@@ -531,6 +537,14 @@ export const GlobalAudioProvider = ({ children }) => {
             session.pending = false;
         });
     }, [online]);
+
+    useEffect(() => {
+        if (!online) return;
+        const session = playSessionRef.current;
+        if (session?.waitingForNetwork && sourceRef.current === session.source) {
+            registerConfirmedPodcastPlay(session.source);
+        }
+    }, [online, registerConfirmedPodcastPlay]);
 
     // Native media-session commands (lock screen, notification and headset)
     // can change playback without going through togglePlayback().
