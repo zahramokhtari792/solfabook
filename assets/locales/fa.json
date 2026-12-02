@@ -575,5 +575,7 @@
     "Crypto payment login required": "لطفاً وارد حساب کاربری خود شوید.",
     "Crypto payment could not start": "امکان شروع پرداخت تتری وجود ندارد. دوباره تلاش کنید.",
     "Payment encountered an error.": "پرداخت با خطا مواجه شد.",
-    "No common payment method for selected tracks.": "ترک‌های انتخاب‌شده روش پرداخت مشترکی ندارند. لطفاً ترکیب خرید را تغییر دهید."
+    "No common payment method for selected tracks.": "ترک‌های انتخاب‌شده روش پرداخت مشترکی ندارند. لطفاً ترکیب خرید را تغییر دهید.",
+    "Your subscription has expired.": "اشتراک شما به پایان رسیده است.",
+    "Renew subscription": "تمدید اشتراک"
 }
