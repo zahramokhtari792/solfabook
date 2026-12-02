@@ -41,6 +41,9 @@ import {
 } from '../../services/radioApi';
 import { useGlobalAudio, usePodcastPlayCount } from '../../providers/GlobalAudioProvider';
 import { imageUriDl, mainUri } from '../../services/URL';
+import { useInternetStatus } from '../../hooks/useInternetStatus';
+import { getDownloadedPodcast } from '../../services/podcastDownloads';
+import PodcastDownloadButton from '../../components/radio/PodcastDownloadButton';
 
 const IS_WEB = Platform.OS === 'web';
 
@@ -78,6 +81,7 @@ const PodcastDetails = ({
     const { showModal: showLoginModal } = useLoginModal();
 
     const { colors } = useAppTheme();
+    const online = useInternetStatus();
     const style = useMemo(() => makeLocalStyles(colors), [colors]);
 
     const isMounted = useRef(true);
@@ -342,14 +346,29 @@ const PodcastDetails = ({
             setError('');
 
             try {
-                const result =
-                    await getPodcastDetails({
+                let result;
+                if (!online) {
+                    result = await getDownloadedPodcast(podcastId);
+                    if (!result) {
+                        throw new Error(t('This podcast is not downloaded for offline listening.'));
+                    }
+                } else {
+                    result = await getPodcastDetails({
                         podcastId,
                         token,
-                        signal:
-                            detailsControllerRef
-                                .current.signal,
+                        signal: detailsControllerRef.current.signal,
                     });
+                    if (result?.id) {
+                        const downloaded = await getDownloadedPodcast(result.id).catch(() => null);
+                        if (downloaded?.local_audio_uri) {
+                            result = {
+                                ...result,
+                                local_audio_uri: downloaded.local_audio_uri,
+                                local_image_uri: downloaded.local_image_uri || null,
+                            };
+                        }
+                    }
+                }
 
                 if (!isMounted.current) {
                     return;
@@ -393,7 +412,9 @@ const PodcastDetails = ({
                 }
 
                 setError(
-                    t('Podcast details could not be loaded.'),
+                    !online
+                        ? t('This podcast is not downloaded for offline listening.')
+                        : t('Podcast details could not be loaded.'),
                 );
             } finally {
                 if (!isMounted.current) {
@@ -407,6 +428,7 @@ const PodcastDetails = ({
         [
             podcastId,
             token,
+            online,
             updateCurrentPodcast,
             playPodcast,
             t,
@@ -439,21 +461,42 @@ const PodcastDetails = ({
     }, []);
 
     const handlePlayPress =
-        useCallback(() => {
+        useCallback(async () => {
             if (!currentData) {
                 return;
             }
 
-            if (isCurrent) {
+            const downloaded = await getDownloadedPodcast(currentData.id).catch(() => null);
+            const podcastToPlay = downloaded?.local_audio_uri
+                ? {
+                    ...currentData,
+                    local_audio_uri: downloaded.local_audio_uri,
+                    local_image_uri: downloaded.local_image_uri || null,
+                }
+                : {
+                    ...currentData,
+                    local_audio_uri: null,
+                    local_image_uri: null,
+                };
+
+            if (!online && !/^file:\/\//i.test(String(podcastToPlay.local_audio_uri || ''))) {
+                setError(t('This podcast is not downloaded for offline listening.'));
+                return;
+            }
+
+            if (isCurrent && (online || currentMedia?.isOffline)) {
                 togglePlayback();
                 return;
             }
 
-            playPodcast(currentData);
+            playPodcast(podcastToPlay);
         }, [
             currentData,
+            currentMedia?.isOffline,
             isCurrent,
+            online,
             playPodcast,
+            t,
             togglePlayback,
         ]);
 
@@ -478,11 +521,29 @@ const PodcastDetails = ({
             setError('');
 
             try {
-                const result = await getPodcastDetails({
-                    podcastId: targetPodcastId,
-                    token,
-                    signal: adjacentControllerRef.current.signal,
-                });
+                let result;
+                if (!online) {
+                    result = await getDownloadedPodcast(targetPodcastId);
+                    if (!result) {
+                        throw new Error(t('This podcast is not downloaded for offline listening.'));
+                    }
+                } else {
+                    result = await getPodcastDetails({
+                        podcastId: targetPodcastId,
+                        token,
+                        signal: adjacentControllerRef.current.signal,
+                    });
+                    const downloaded = result?.id
+                        ? await getDownloadedPodcast(result.id).catch(() => null)
+                        : null;
+                    if (downloaded?.local_audio_uri) {
+                        result = {
+                            ...result,
+                            local_audio_uri: downloaded.local_audio_uri,
+                            local_image_uri: downloaded.local_image_uri || null,
+                        };
+                    }
+                }
 
                 if (!isMounted.current || !result?.id) {
                     return;
@@ -538,6 +599,7 @@ const PodcastDetails = ({
             previousPodcastId,
             switchingPodcastDirection,
             token,
+            online,
             t,
         ],
     );
@@ -704,6 +766,24 @@ const PodcastDetails = ({
             updateCurrentPodcast,
         ],
     );
+
+    const handlePodcastDownloaded = useCallback(record => {
+        if (!record?.id) return;
+        setPodcast(previous => previous && String(previous.id) === String(record.id)
+            ? {
+                ...previous,
+                local_audio_uri: record.local_audio_uri,
+                local_image_uri: record.local_image_uri || null,
+            }
+            : previous);
+        updateCurrentPodcast(previous => previous && String(previous.id) === String(record.id)
+            ? {
+                ...previous,
+                local_audio_uri: record.local_audio_uri,
+                local_image_uri: record.local_image_uri || null,
+            }
+            : previous);
+    }, [updateCurrentPodcast]);
 
     const canSeek =
         isCurrent &&
@@ -951,20 +1031,11 @@ const PodcastDetails = ({
                             <Ionicons name={podcast?.user_state?.is_liked ? 'heart' : 'heart-outline'} size={22} color={colors.primary} />
                         )}
                     </TouchableOpacity>
-                    {/* <TouchableOpacity
-                        style={[
-                            style.headerButton,
-                            NewStyles.center,
-                            NewStyles.border100,
-                        ]}
-                        onPress={() => { onShare() }}
-                    >
-                        <Ionicons
-                            name={'share-social'}
-                            size={22}
-                            color={colors.primary}
-                        />
-                    </TouchableOpacity> */}
+                    <PodcastDownloadButton
+                        podcast={currentData || podcast}
+                        onDownloaded={handlePodcastDownloaded}
+                        buttonStyle={[style.headerButton, NewStyles.center, NewStyles.border100]}
+                    />
                 </View>
 
 
@@ -1023,7 +1094,7 @@ const PodcastDetails = ({
 
                     <Animated.Image
                         source={{
-                            uri: resolveMediaUrl(podcast?.image_url),
+                            uri: podcast?.local_image_uri || resolveMediaUrl(podcast?.image_url),
                         }}
                         style={[
                             style.cover,
@@ -1391,7 +1462,7 @@ const resolveMediaUrl = value => {
         return '';
     }
 
-    if (/^https?:\/\//i.test(normalizedValue)) {
+    if (/^(https?|file):\/\//i.test(normalizedValue)) {
         return normalizedValue;
     }
 
