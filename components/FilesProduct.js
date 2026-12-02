@@ -93,9 +93,20 @@ const FilesProduct = ({ item, type, explore }) => {
                         <Text style={NewStyles.text10}>{item.file_comment_avg_rate ? (parseFloat(item.file_comment_avg_rate).toFixed(1)) : 0}</Text>
                         <StarIcon color={themeColor12.bgColor(1)} />
                     </View>
-                    <View style={[{ alignItems: 'flex-start', width: '100%' }, item?.discounted_price && NewStyles.rowWrapper]}>
-                        {item?.discounted_price && <Text style={[NewStyles.discountText, NewStyles.text1, { fontSize: 11 }]}>{formatPrice(item?.price)} {t('currency unit')}</Text>}
-                        <Text style={NewStyles.text10}>{item?.price == 0 ? t('Free') : formatPrice(item?.discounted_price ?? item?.price) + ' ' + t('currency unit')}</Text>
+                    <View style={{ width: '100%', gap: 3 }}>
+                        {item?.discounted_price ? (
+                            <Text style={[NewStyles.discountText, NewStyles.text1, { fontSize: 11, width: '100%', textAlign: langIsRTL(lang) ? 'right' : 'left' }]}>
+                                {formatPrice(item?.price)} {t('currency unit')}
+                            </Text>
+                        ) : null}
+                        <Text style={[NewStyles.text10, { width: '100%', textAlign: langIsRTL(lang) ? 'right' : 'left' }]}>
+                            {item?.price == 0 ? t('Free') : formatPrice(item?.discounted_price ?? item?.price) + ' ' + t('currency unit')}
+                        </Text>
+                        {Number(item?.usdt_price) > 0 && (
+                            <Text style={[NewStyles.text3, { width: '100%', textAlign: langIsRTL(lang) ? 'right' : 'left', writingDirection: 'ltr' }]}>
+                                {Number(item.usdt_price).toFixed(2)} USDT
+                            </Text>
+                        )}
                     </View>
                 </View>
 
@@ -126,9 +137,20 @@ const FilesProduct = ({ item, type, explore }) => {
                             <StarIcon color={themeColor12.bgColor(1)} />
                         </View>
                     </View>
-                    <View style={[{ alignItems: 'flex-start', width: '100%' }, item?.discounted_price && NewStyles.rowWrapper]}>
-                        {item?.discounted_price && <Text style={[NewStyles.discountText, NewStyles.text1, { fontSize: 11 }]}>{formatPrice(item?.price)} {t('currency unit')}</Text>}
-                        <Text style={NewStyles.text10}>{item?.price == 0 ? t('Free') : formatPrice(item?.discounted_price ?? item?.price) + ' ' + t('currency unit')}</Text>
+                    <View style={{ width: '100%', gap: 3 }}>
+                        {item?.discounted_price ? (
+                            <Text style={[NewStyles.discountText, NewStyles.text1, { fontSize: 11, width: '100%', textAlign: langIsRTL(lang) ? 'right' : 'left' }]}>
+                                {formatPrice(item?.price)} {t('currency unit')}
+                            </Text>
+                        ) : null}
+                        <Text style={[NewStyles.text10, { width: '100%', textAlign: langIsRTL(lang) ? 'right' : 'left' }]}>
+                            {item?.price == 0 ? t('Free') : formatPrice(item?.discounted_price ?? item?.price) + ' ' + t('currency unit')}
+                        </Text>
+                        {Number(item?.usdt_price) > 0 && (
+                            <Text style={[NewStyles.text3, { width: '100%', textAlign: langIsRTL(lang) ? 'right' : 'left', writingDirection: 'ltr' }]}>
+                                {Number(item.usdt_price).toFixed(2)} USDT
+                            </Text>
+                        )}
                     </View>
                 </View>
 

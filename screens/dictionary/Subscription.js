@@ -1,7 +1,7 @@
 import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import makeStyles from '../../styles/NewStyles'
+import makeStyles, { useNewStyles } from '../../styles/NewStyles'
 import axios from 'axios'
 import { uri } from '../../services/URL'
 import { handleError, showToastOrAlert } from '../../helpers/Common'
@@ -14,6 +14,7 @@ import { themeColor0, themeColor1 } from '../../theme/Color'
 import { useLoginModal } from '../../context/LoginProvider'
 import PaymentModal from '../../components/PaymentModal'
 import Loader from '../../components/Loader'
+import { useCryptoCheckout } from '../../hooks/useCryptoCheckout'
 import * as Linking from "expo-linking";
 import RewardedAdPanel from '../../components/RewardedAdPanel';
 import { useFocusEffect } from '@react-navigation/native'
@@ -28,11 +29,16 @@ const Subscription = ({ navigation }) => {
     const [subscriptionId, setSubscriptionId] = useState();
     const [paymentModal, setPaymentModal] = useState(false);
     const { showModal } = useLoginModal();
+    const { payWithCrypto } = useCryptoCheckout(token, () => {
+        setPaymentModal(false);
+        dispatch(fetchUser(token));
+        navigation.goBack();
+    });
 
     const { t } = useTranslation()
     const { i18n } = useTranslation();
     const lang = i18n.resolvedLanguage ?? i18n.language ?? 'en';
-    const NewStyles = useMemo(() => makeStyles(lang), [lang]);
+    const NewStyles = useNewStyles(lang);
     const dispatch = useDispatch()
 
     const fetchData = async () => {
@@ -153,7 +159,16 @@ const Subscription = ({ navigation }) => {
                 )}
             />
             <View>
-                <PaymentModal modal={paymentModal} setModal={setPaymentModal} wallet={subscriptionWalletPayment} payment={() => { subscriptionPayment() }} />
+                <PaymentModal
+                    modal={paymentModal}
+                    setModal={setPaymentModal}
+                    wallet={subscriptionWalletPayment}
+                    payment={() => { subscriptionPayment() }}
+                    crypto={() => {
+                        setPaymentModal(false);
+                        payWithCrypto({ subscription_id: subscriptionId });
+                    }}
+                />
             </View>
         </SafeAreaView>
     )

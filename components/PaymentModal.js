@@ -9,6 +9,7 @@ import { formatPrice } from '../helpers/Common';
 import { useAppTheme } from '../context/ThemeProvider';
 import { useTranslation } from 'react-i18next';
 import { getCryptoSettings } from '../services/cryptoPayments';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 
 const PaymentModal = ({ modal, setModal, payment, wallet, crypto }) => {
@@ -24,16 +25,17 @@ const PaymentModal = ({ modal, setModal, payment, wallet, crypto }) => {
     useEffect(() => {
         if (!modal || !hasCryptoActions) return;
         let mounted = true;
-        getCryptoSettings().then(data => { if (mounted) {setCryptoEnabled(Boolean(data?.enabled)); console.log(data)} })
+        getCryptoSettings().then(data => { if (mounted) { setCryptoEnabled(Boolean(data?.enabled)); console.log(data) } })
             .catch(() => { if (mounted) setCryptoEnabled(false); });
         return () => { mounted = false; };
     }, [modal, hasCryptoActions]);
+    const insets = useSafeAreaInsets();
     return (
-        <Modal animationType='slide' visible={modal} transparent={true}>
+        <Modal animationType='slide' visible={modal} transparent={true} onRequestClose={() => { setModal(false); }}>
 
             <TouchableWithoutFeedback onPress={() => { setModal(false); }}>
                 <View style={{ height: '100%', width: '100%', backgroundColor: 'rgba(0,0,0,0.2)' }}>
-                    <View style={[styles.modal, { backgroundColor: colors.surface }]}>
+                    <View style={[styles.modal, { backgroundColor: colors.surface, paddingBottom: insets.bottom + 20 }]}>
                         <Text style={[NewStyles.title, { textAlign: 'center' }]}>
                             {t("Payment")}
                         </Text>
@@ -155,5 +157,5 @@ const styles = StyleSheet.create({
         overflow: 'hidden',
     },
 
-    
+
 })

@@ -28,6 +28,11 @@ export default function SubscriptionItem({ item, onPress }) {
             <View style={[NewStyles.center,]}>
                 <Text style={[NewStyles.title10, { fontSize: 20 }]}>{(item?.discounted_price && item?.discounted_price > 0) ? formatPrice(item?.discounted_price) : item?.discounted_price == 0 ? t('Free') : formatPrice(item?.price) + ' ' + t('currency unit')} <Text style={[NewStyles.text10, { fontSize: 14 }]}></Text></Text>
                 {(item?.discounted_price && item?.discounted_price > 0) && <Text style={[NewStyles.title3, NewStyles.discountText]}>{formatPrice((item?.price))} {t('currency unit')}</Text>}
+                {Number(item?.usdt_price) > 0 && (
+                    <Text style={[NewStyles.text10, { marginTop: 4 }]}>
+                        {Number(item.usdt_price).toFixed(2)} USDT
+                    </Text>
+                )}
                 <Text style={[NewStyles.text10, { textAlign: 'center', marginTop: 10 }]}>{cleanText(item?.des)}</Text>
                 <View style={[NewStyles.row, { justifyContent: 'space-between' }]}>
                     <View style={{ flex: 1, marginLeft: 2 }}  >

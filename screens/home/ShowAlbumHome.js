@@ -1,5 +1,5 @@
 import { useAppTheme } from '../../context/ThemeProvider';
-import { FlatList, Image, ImageBackground, Pressable, StyleSheet, Text, View } from 'react-native'
+import { FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native'
 import React, { useMemo } from 'react'
 import { Ionicons } from '@expo/vector-icons';
 import { chunkArray, formatPrice } from '../../helpers/Common';
@@ -8,6 +8,7 @@ import { useNewStyles, deviceWidthScreen, langIsRTL } from '../../styles/NewStyl
 import { themeColor1, themeColor3 } from '../../theme/Color';
 import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
+import { ImageBackground } from 'expo-image';
 
 
 const ShowAlbumHome = ({ data, title, phone }) => {
@@ -26,7 +27,7 @@ const ShowAlbumHome = ({ data, title, phone }) => {
                         <Pressable key={index} style={[NewStyles.row, { maxWidth: 300 }]} onPress={() => {
                             navigation.navigate('AlbumDetail', { id: subItem?.id })
                         }}>
-                            <ImageBackground source={{ uri: `${dlUrl}/${subItem?.image_gallery?.image_path}` }} imageStyle={[NewStyles.shadow, NewStyles.border8]} resizeMode='cover' style={[{ width: deviceWidthScreen * 0.235, maxWidth: 150, aspectRatio: 1, }, NewStyles.shadow, NewStyles.border8]} >
+                            <ImageBackground source={{ uri: `${dlUrl}/${subItem?.image_gallery?.image_path}` }} imageStyle={[NewStyles.shadow, NewStyles.border8, { objectFit: "cover" }]} style={[{ width: deviceWidthScreen * 0.235, maxWidth: 150, aspectRatio: 1, }, NewStyles.shadow, NewStyles.border8]} >
                                 {((subItem?.discounted_price && subItem?.discounted_price != null)) &&
                                     <View style={{ alignSelf: 'flex-end', height: 35, width: 35, backgroundColor: 'red', borderTopRightRadius: 8, borderBottomLeftRadius: 40, borderBottomRightRadius: 40, alignItems: 'center', paddingTop: 5 }}>
                                         <Text style={{ color: '#fff', fontFamily: langIsRTL(lang) ? 'VazirBold' : 'VazirThin', fontSize: 12 }}>{parseInt((1 - subItem?.discounted_price / subItem?.price) * 100)}% </Text>
@@ -39,7 +40,7 @@ const ShowAlbumHome = ({ data, title, phone }) => {
                                 <Text style={NewStyles.text10} numberOfLines={1}>{subItem?.publisher?.name}</Text>
                                 <View style={{}}>
 
-                                    {subItem.price > 0 ? <Text style={{ textAlign: 'right', alignSelf: langIsRTL(lang) ? 'flex-end' : 'flex-start', fontFamily: langIsRTL(lang) ? 'VazirBold' : 'VazirThin', marginTop: 5, fontSize: 13 }}>
+                                    {subItem.price > 0 ? <Text style={{ textAlign: 'right', alignSelf: langIsRTL(lang) ? 'flex-end' : 'flex-start', fontFamily: langIsRTL(lang) ? 'VazirBold' : 'VazirThin', marginTop: 5, fontSize: 13, color: colors.text }}>
                                         {subItem.discounted_price ? `${formatPrice(subItem.discounted_price)} ${t("currency unit")}` : `${formatPrice(subItem.price)} ${t("currency unit")}`}
 
                                     </Text>
@@ -73,7 +74,7 @@ const ShowAlbumHome = ({ data, title, phone }) => {
                 renderItem={renderColumn}
                 contentContainerStyle={{ gap: 15, paddingVertical: 5, alignItems: 'center' }}
                 showsHorizontalScrollIndicator={false}
-                ListFooterComponentStyle={[{ backgroundColor: themeColor3.bgColor(0.25), alignSelf: 'stretch', justifyContent: 'center', }, langIsRTL(lang) ? { borderTopLeftRadius: 5, borderBottomLeftRadius: 5, } : {borderTopRightRadius: 5, borderBottomRightRadius: 5,}]}
+                ListFooterComponentStyle={[{ backgroundColor: themeColor3.bgColor(0.25), alignSelf: 'stretch', justifyContent: 'center', }, langIsRTL(lang) ? { borderTopLeftRadius: 5, borderBottomLeftRadius: 5, } : { borderTopRightRadius: 5, borderBottomRightRadius: 5, }]}
                 ListFooterComponent={() => {
 
                     return (

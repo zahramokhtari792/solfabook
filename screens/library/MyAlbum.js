@@ -99,6 +99,13 @@ const MyAlbum = () => {
         t(res?.data?.message || 'Album deleted successfully.')
       )
 
+      await queryClient.cancelQueries({
+        queryKey: ['music-player-files', selectedFile, 'album-tracks-v2', userToken],
+      })
+      queryClient.removeQueries({
+        predicate: ({ queryKey }) => queryKey[0] === 'music-player-files' &&
+          String(queryKey[1]) === String(selectedFile) && queryKey[3] === userToken,
+      })
       await queryClient.invalidateQueries({
         queryKey: ['my-albums', userToken],
       })

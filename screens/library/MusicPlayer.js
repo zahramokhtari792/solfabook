@@ -27,6 +27,7 @@ import LibraryFileLoadError from '../../components/LibraryFileLoadError'
 import { ImageBackground } from 'expo-image';
 import { useAppTheme } from '../../context/ThemeProvider';
 import { useSubscriptionContentView } from '../../services/useSubscriptionContentView';
+import { useInternetStatus } from '../../hooks/useInternetStatus';
 
 const MusicPlayer = ({ route, navigation }) => {
 
@@ -36,6 +37,8 @@ const MusicPlayer = ({ route, navigation }) => {
 
   const params = route?.params
   const file = params?.file
+  const isOnline = useInternetStatus()
+  const isAlbum = Number(file?.is_album) === 1
 
   const user = useSelector(state => state.user?.data)
   const userToken = useSelector(state => state.auth?.token)
@@ -71,25 +74,24 @@ const MusicPlayer = ({ route, navigation }) => {
       Authorization: `Bearer ${userToken}`,
     }
 
-    // Purchased albums expose their playable tracks through fetchTrackList.
-    // fetchFiles is for standalone audio files and can legitimately return no
-    // file_audio rows for an album, even when the album itself is purchased.
-    if (Number(file?.is_album) === 1) {
+    // Album playback must use the authenticated library entitlement response.
+    if (isAlbum) {
+      // fetchFiles enforces full-album vs. individually purchased track access.
       const res = await axios.post(
-        `${uri}/fetchTrackList`,
-        { file_id: file?.id, user_id: user?.id },
+        `${uri}/fetchFiles`,
+        { id: file?.id },
         { headers }
       )
 
-      const tracks = Array.isArray(res?.data) ? res.data : []
+      const tracks = Array.isArray(res?.data?.album_tracks) ? res.data.album_tracks : []
 
       if (!tracks.some(item => item?.file_path)) {
-        throw new Error('فایل‌های صوتی این آلبوم روی سرور در دسترس نیستند.');
+        throw new Error('فایل‌های صوتی خریداری‌شده این آلبوم در دسترس نیستند.');
       }
 
       return {
         audio: tracks,
-        galleries: Array.isArray(res?.data?.galleries) ? res.data.galleries : [],
+        galleries: res?.data?.galleries || [],
       }
     }
 
@@ -110,7 +112,7 @@ const MusicPlayer = ({ route, navigation }) => {
   }
 
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['music-player-files', file?.id, Number(file?.is_album) === 1 ? 'album-tracks' : 'file-audio', userToken],
+    queryKey: ['music-player-files', file?.id, isAlbum ? 'album-tracks-v2' : 'file-audio', userToken],
     queryFn: fetchFiles,
     enabled: !!userToken && !!file?.id,
 
@@ -120,7 +122,7 @@ const MusicPlayer = ({ route, navigation }) => {
     networkMode: 'offlineFirst',
     retry: false,
 
-    refetchOnMount: false,
+    refetchOnMount: isAlbum && isOnline ? 'always' : false,
     refetchOnWindowFocus: false,
   })
 
