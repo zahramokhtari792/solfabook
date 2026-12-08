@@ -508,37 +508,25 @@ const PDF_VIEWER_HTML = `
             }
 
             function getOutputScale(viewport) {
-                var deviceScale =
-                    Math.min(
-                        window.devicePixelRatio || 1,
-                        2
-                    );
+                var width = Math.max(1, viewport.width);
+                var height = Math.max(1, viewport.height);
+                var deviceScale = Math.max(1, window.devicePixelRatio || 1);
+                var originalScale = Math.min(deviceScale, 2);
 
-                var maximumPixels =
-                    16000000;
+                // Samples render every page. Bound additional memory across the
+                // document instead of allocating full HiDPI buffers on every page.
+                var extraPixelsPerPage = (8 * 1024 * 1024) /
+                    Math.max(1, pdfDocument ? pdfDocument.numPages : 1);
+                var maximumPixels = Math.min(
+                    16000000,
+                    width * height * originalScale * originalScale + extraPixelsPerPage
+                );
 
-                var pagePixels =
-                    viewport.width *
-                    viewport.height *
-                    deviceScale *
-                    deviceScale;
-
-                if (
-                    pagePixels <=
-                    maximumPixels
-                ) {
-                    return deviceScale;
-                }
-
-                return Math.max(
-                    1,
-                    Math.sqrt(
-                        maximumPixels /
-                        (
-                            viewport.width *
-                            viewport.height
-                        )
-                    )
+                return Math.min(
+                    deviceScale,
+                    Math.sqrt(maximumPixels / (width * height)),
+                    4096 / width,
+                    4096 / height
                 );
             }
 
