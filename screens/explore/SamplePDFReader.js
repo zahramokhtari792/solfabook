@@ -513,6 +513,8 @@ const PDF_VIEWER_HTML = `
             var sampleRenderTask = null;
             var sampleRenderRunning = false;
             var sampleRenderRequested = false;
+            var sampleReadyGeneration = -1;
+            var sampleFailedGeneration = -1;
             var sampleLayoutRunning = false;
             var sampleRenderTimer = null;
             var sampleLayoutQueue = Promise.resolve();
@@ -631,7 +633,21 @@ const PDF_VIEWER_HTML = `
                                 viewport: viewport,
                                 transform: [tx, 0, 0, ty, 0, 0]
                             });
-                            await sampleRenderTask.promise;
+                            try {
+                                await sampleRenderTask.promise;
+                            } catch (error) {
+                                if (generation !== renderGeneration || error.name === 'RenderingCancelledException') throw error;
+                                // A recoverable raster error gets one smaller retry.
+                                canvas.width = Math.max(1, Math.floor(canvas.width * 0.6));
+                                canvas.height = Math.max(1, Math.floor(canvas.height * 0.6));
+                                tx = canvas.width / viewport.width;
+                                ty = canvas.height / viewport.height;
+                                sampleRenderTask = page.render({
+                                    canvasContext: context, viewport: viewport,
+                                    transform: [tx, 0, 0, ty, 0, 0]
+                                });
+                                await sampleRenderTask.promise;
+                            }
                             if (generation !== renderGeneration) break;
                             slot.wrapper.appendChild(canvas);
                             slot.canvas = canvas;
@@ -645,8 +661,18 @@ const PDF_VIEWER_HTML = `
                             }
                         }
                     }
+                    // Signal readiness after a real bitmap exists, even if an
+                    // intervening scroll deferred the initial visible render.
+                    if (generation === renderGeneration && sampleReadyGeneration !== generation &&
+                        sampleFailedGeneration !== generation &&
+                        wanted.some(function (slot) { return !!slot.canvas; })) {
+                        sampleReadyGeneration = generation;
+                        hideStatus();
+                        sendToNative('RENDERED', { pages: pdfDocument.numPages });
+                    }
                 } catch (error) {
                     if (generation === renderGeneration && error.name !== 'RenderingCancelledException') {
+                        sampleFailedGeneration = generation;
                         console.error('PDF visible page render error:', error);
                         showError(error.message || 'نمایش PDF ناموفق بود.');
                     }
@@ -710,13 +736,9 @@ const PDF_VIEWER_HTML = `
                         sampleLayoutRunning = false;
                         await renderVisibleSamplePages();
                         if (generation !== renderGeneration) return;
-                        // Do not conceal a visible-page render failure.
-                        if (pageSlots.some(function (slot) { return !!slot.canvas; })) {
-                            hideStatus();
-                            sendToNative('RENDERED', { pages: pdfDocument.numPages });
-                        }
                     } catch (error) {
                         if (generation === renderGeneration) {
+                            sampleFailedGeneration = generation;
                             showError(error.message || 'نمایش PDF ناموفق بود.');
                         }
                     } finally {
