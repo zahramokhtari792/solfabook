@@ -894,7 +894,9 @@ const PDFReaderWebView = ({ route, downloadedPdf, downloadPdf, pdfDownloadKey })
 
         // SINGLE PAGE MODE - only 1 page rendered at a time
         let currentPageNum = 1;
-        let pageViewports = {};
+        let pdfQualityTimer = null;
+        let pdfQualityJob = null;
+        let pdfQualityPending = false;
         let isRendering = false; // Prevent concurrent renders
         let pendingPage = null; // Queue next page if user taps rapidly
 
@@ -1072,6 +1074,7 @@ const PDFReaderWebView = ({ route, downloadedPdf, downloadPdf, pdfDownloadKey })
             }
             
             isRendering = true;
+            cancelPdfQualityRefresh();
             pendingPage = null;
             currentPageNum = pageNum;
             
@@ -1093,10 +1096,13 @@ const PDFReaderWebView = ({ route, downloadedPdf, downloadPdf, pdfDownloadKey })
             const baseViewport = page.getViewport({ scale: 1 });
             const containerWidth = container.clientWidth || window.innerWidth || baseViewport.width;
             const fitScale = Math.min(containerWidth / baseViewport.width, 1);
-            const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-            // Removed zoomScale - let browser handle zoom natively for smooth scaling
             const viewportCss = page.getViewport({ scale: fitScale });
-            const viewportRender = page.getViewport({ scale: fitScale * dpr });
+            const viewportRender = getPdfRenderViewport(page, viewportCss);
+            // Keep the existing annotation resolution and coordinate system independent
+            // of the PDF bitmap's adaptive resolution.
+            const drawingViewport = page.getViewport({
+                scale: fitScale * Math.min(window.devicePixelRatio || 1, 2.5)
+            });
 
             // Clear container now that we have page data
             container.innerHTML = '';
@@ -1105,6 +1111,7 @@ const PDFReaderWebView = ({ route, downloadedPdf, downloadPdf, pdfDownloadKey })
             const pageWrapper = document.createElement('div');
             pageWrapper.className = 'page-wrapper';
             pageWrapper.dataset.page = pageNum;
+            pageWrapper.dataset.pdfCssScale = String(fitScale);
             pageWrapper.style.width = viewportCss.width + 'px';
             pageWrapper.style.height = viewportCss.height + 'px';
 
@@ -1112,8 +1119,8 @@ const PDFReaderWebView = ({ route, downloadedPdf, downloadPdf, pdfDownloadKey })
             const canvas = document.createElement('canvas');
             const context = canvas.getContext('2d');
             canvas.className = 'pdf-canvas';
-            canvas.height = viewportRender.height;
-            canvas.width = viewportRender.width;
+            canvas.height = Math.max(1, Math.floor(viewportRender.height));
+            canvas.width = Math.max(1, Math.floor(viewportRender.width));
             canvas.style.width = viewportCss.width + 'px';
             canvas.style.height = viewportCss.height + 'px';
             pageWrapper.appendChild(canvas);
@@ -1136,8 +1143,8 @@ const PDFReaderWebView = ({ route, downloadedPdf, downloadPdf, pdfDownloadKey })
             drawingCanvas.className = 'drawing-canvas';
             if (isDrawingMode) drawingCanvas.classList.add('active');
             drawingCanvas.dataset.page = pageNum;
-            drawingCanvas.width = viewportRender.width;
-            drawingCanvas.height = viewportRender.height;
+            drawingCanvas.width = drawingViewport.width;
+            drawingCanvas.height = drawingViewport.height;
             drawingCanvas.style.width = viewportCss.width + 'px';
             drawingCanvas.style.height = viewportCss.height + 'px';
             // Store the base dimensions for coordinate normalization
@@ -1191,11 +1198,116 @@ const PDFReaderWebView = ({ route, downloadedPdf, downloadPdf, pdfDownloadKey })
                 const nextPage = pendingPage;
                 pendingPage = null;
                 renderPage(nextPage);
+            } else {
+                schedulePdfQualityRefresh();
             }
         }
 
-        // Removed zoom-triggered re-render - browser handles zoom natively via CSS transforms
-        // This prevents flickering and layout jumps during pinch-zoom
+        // Retain native pinch/pan behavior. Only replace the PDF bitmap after the
+        // gesture settles; the wrapper and all annotation layers stay untouched.
+        function getPdfRenderViewport(page, cssViewport) {
+            const deviceScale = Math.max(1, window.devicePixelRatio || 1);
+            const zoom = Math.max(1, window.visualViewport?.scale || 1);
+            const maxPixels = 8 * 1024 * 1024;
+            const maxSide = 4096;
+            const width = Math.max(1, cssViewport.width);
+            const height = Math.max(1, cssViewport.height);
+            const outputScale = Math.min(
+                deviceScale * zoom,
+                Math.sqrt(maxPixels / (width * height)),
+                maxSide / width,
+                maxSide / height
+            );
+            return page.getViewport({ scale: cssViewport.scale * outputScale });
+        }
+
+        function cancelPdfQualityRefresh() {
+            clearTimeout(pdfQualityTimer);
+            pdfQualityTimer = null;
+            pdfQualityPending = false;
+            const job = pdfQualityJob;
+            pdfQualityJob = null;
+            if (job?.task) job.task.cancel();
+        }
+
+        function schedulePdfQualityRefresh() {
+            clearTimeout(pdfQualityTimer);
+            pdfQualityTimer = setTimeout(refreshPdfQuality, 250);
+        }
+
+        async function refreshPdfQuality() {
+            pdfQualityTimer = null;
+            if (!pdfDoc || isRendering) return;
+            if (pdfQualityJob) {
+                pdfQualityPending = true;
+                return;
+            }
+
+            const wrapper = container.querySelector('.page-wrapper');
+            const oldCanvas = wrapper?.querySelector('.pdf-canvas');
+            const cssScale = Number(wrapper?.dataset.pdfCssScale);
+            const pageNum = currentPageNum;
+            if (!oldCanvas || !cssScale || Number(wrapper.dataset.page) !== pageNum) return;
+
+            const job = { task: null };
+            pdfQualityJob = job;
+            let nextCanvas = null;
+            let swapped = false;
+            try {
+                const page = await pdfDoc.getPage(pageNum);
+                if (pdfQualityJob !== job || isRendering || currentPageNum !== pageNum) return;
+
+                const cssViewport = page.getViewport({ scale: cssScale });
+                const viewport = getPdfRenderViewport(page, cssViewport);
+                const width = Math.max(1, Math.floor(viewport.width));
+                const height = Math.max(1, Math.floor(viewport.height));
+                // Avoid expensive work for tiny changes in the pinch scale.
+                if (Math.abs(width - oldCanvas.width) <= Math.max(1, oldCanvas.width * 0.08) &&
+                    Math.abs(height - oldCanvas.height) <= Math.max(1, oldCanvas.height * 0.08)) return;
+
+                nextCanvas = document.createElement('canvas');
+                nextCanvas.className = oldCanvas.className;
+                nextCanvas.width = width;
+                nextCanvas.height = height;
+                nextCanvas.style.width = oldCanvas.style.width;
+                nextCanvas.style.height = oldCanvas.style.height;
+                const context = nextCanvas.getContext('2d');
+                if (!context) return;
+
+                job.task = page.render({ canvasContext: context, viewport });
+                await job.task.promise;
+                if (pdfQualityJob !== job || isRendering || currentPageNum !== pageNum ||
+                    wrapper.parentNode !== container || oldCanvas.parentNode !== wrapper) return;
+
+                wrapper.replaceChild(nextCanvas, oldCanvas);
+                swapped = true;
+                // Release the obsolete backing store only after the new bitmap is visible.
+                oldCanvas.width = 0;
+                oldCanvas.height = 0;
+            } catch (error) {
+                // A failed/cancelled enhancement must never blank the readable page.
+                if (error?.name !== 'RenderingCancelledException') {
+                    console.warn('PDF quality refresh failed:', error);
+                }
+            } finally {
+                if (nextCanvas && !swapped) {
+                    nextCanvas.width = 0;
+                    nextCanvas.height = 0;
+                }
+                if (pdfQualityJob === job) {
+                    pdfQualityJob = null;
+                    if (pdfQualityPending) {
+                        pdfQualityPending = false;
+                        schedulePdfQualityRefresh();
+                    }
+                }
+            }
+        }
+
+        window.visualViewport?.addEventListener('resize', schedulePdfQualityRefresh);
+        window.addEventListener('resize', schedulePdfQualityRefresh);
+        window.addEventListener('touchend', schedulePdfQualityRefresh, { passive: true });
+        window.addEventListener('touchcancel', schedulePdfQualityRefresh, { passive: true });
         
 
         // Drawing functions
