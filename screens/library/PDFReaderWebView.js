@@ -369,42 +369,27 @@ const PDFReaderWebView = ({ route, downloadedPdf, downloadPdf, pdfDownloadKey })
         webViewRef.current?.injectJavaScript('highlightSelection(); true;');
     };
 
-    // Send PDF data in chunks to avoid memory crash with large files
+    // Decode each aligned Base64 chunk directly into one WebView byte buffer.
+    // Keep the existing download and offline file paths unchanged.
     const sendPdfInChunks = async (base64Data) => {
+        const view = webViewRef.current;
+        if (!view) return;
         const totalChunks = Math.ceil(base64Data.length / CHUNK_SIZE);
-
-        console.log(`Sending PDF in ${totalChunks} chunks (total size: ${(base64Data.length / 1024 / 1024).toFixed(2)}MB)`);
-
-        // Send start signal with total chunks info
-        webViewRef.current?.injectJavaScript(`
-            window.pdfChunks = [];
-            window.totalChunks = ${totalChunks};
-            window.receivedChunks = 0;
-            true;
-        `);
-
-        // Send chunks with small delays to prevent overwhelming
+        const padding = base64Data.endsWith('==') ? 2 : base64Data.endsWith('=') ? 1 : 0;
+        const byteLength = base64Data.length / 4 * 3 - padding;
+        const transferId = Date.now().toString(36) + Math.random().toString(36).slice(2);
+        view.injectJavaScript(
+            'window.beginPdfTransfer(' + JSON.stringify(transferId) + ',' +
+            byteLength + ',' + totalChunks + '); true;'
+        );
         for (let i = 0; i < totalChunks; i++) {
-            const start = i * CHUNK_SIZE;
-            const end = Math.min(start + CHUNK_SIZE, base64Data.length);
-            const chunk = base64Data.substring(start, end);
-
-            // Use setTimeout to add small delay between chunks
             await new Promise(resolve => setTimeout(resolve, 50));
-
-            // Escape the chunk for safe JavaScript injection
-            const escapedChunk = chunk.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-
-            webViewRef.current?.injectJavaScript(`
-                window.pdfChunks.push('${escapedChunk}');
-                window.receivedChunks++;
-                if (window.receivedChunks === window.totalChunks) {
-                    const fullBase64 = window.pdfChunks.join('');
-                    window.pdfChunks = null; // Free memory
-                    window.loadPDFFromBase64(fullBase64);
-                }
-                true;
-            `);
+            if (webViewRef.current !== view) return;
+            const chunk = base64Data.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
+            view.injectJavaScript(
+                'window.receivePdfTransferChunk(' + JSON.stringify(transferId) + ',' +
+                i + ',' + JSON.stringify(chunk) + '); true;'
+            );
         }
     };
 
@@ -1646,43 +1631,65 @@ const PDFReaderWebView = ({ route, downloadedPdf, downloadPdf, pdfDownloadKey })
             redrawPage(currentPageNum);
         }
 
+        let pdfTransfer = null;
+
+        function reportPdfTransferError(error) {
+            pdfTransfer = null;
+            window.ReactNativeWebView.postMessage(JSON.stringify({
+                type: 'PDF_ERROR',
+                error: error.message || 'PDF transfer failed'
+            }));
+        }
+
+        window.beginPdfTransfer = function(id, byteLength, totalChunks) {
+            try {
+                pdfTransfer = null;
+                if (!Number.isSafeInteger(byteLength) || byteLength <= 0 ||
+                    !Number.isSafeInteger(totalChunks) || totalChunks <= 0) {
+                    throw new Error('Invalid PDF transfer length');
+                }
+                pdfTransfer = {
+                    id, bytes: new Uint8Array(byteLength), totalChunks,
+                    nextIndex: 0, offset: 0
+                };
+            } catch (error) {
+                reportPdfTransferError(error);
+            }
+        };
+
+        window.receivePdfTransferChunk = function(id, index, encoded) {
+            const transfer = pdfTransfer;
+            if (!transfer || transfer.id !== id) return;
+            try {
+                if (index !== transfer.nextIndex || index >= transfer.totalChunks) {
+                    throw new Error('Invalid PDF chunk order');
+                }
+                const binary = atob(encoded);
+                if (transfer.offset + binary.length > transfer.bytes.length) {
+                    throw new Error('PDF chunk exceeds declared length');
+                }
+                for (let i = 0; i < binary.length; i++) {
+                    transfer.bytes[transfer.offset + i] = binary.charCodeAt(i);
+                }
+                transfer.offset += binary.length;
+                transfer.nextIndex += 1;
+                if (transfer.nextIndex === transfer.totalChunks) {
+                    if (transfer.offset !== transfer.bytes.length) {
+                        throw new Error('Incomplete PDF transfer');
+                    }
+                    const bytes = transfer.bytes;
+                    pdfTransfer = null;
+                    loadPDF(bytes);
+                }
+            } catch (error) {
+                reportPdfTransferError(error);
+            }
+        };
+
         // Load and render PDF - SINGLE PAGE MODE
-        async function loadPDF(pdfData) {
+        async function loadPDF(bytes) {
             try {
                 loadingEl.textContent = 'در حال بارگذاری PDF...';
-                
-                // Convert base64 to Uint8Array in chunks to reduce memory spike
-                const chunkSize = 1024 * 1024; // 1MB chunks for decoding
-                let binaryString = '';
-                
-                // Process in chunks if data is large
-                if (pdfData.length > chunkSize) {
-                    for (let i = 0; i < pdfData.length; i += chunkSize) {
-                        const chunk = pdfData.substring(i, i + chunkSize);
-                        binaryString += atob(chunk);
-                        await new Promise(r => setTimeout(r, 0));
-                    }
-                } else {
-                    binaryString = atob(pdfData);
-                }
-                
-                const len = binaryString.length;
-                const bytes = new Uint8Array(len);
-                
-                // Fill Uint8Array in chunks
-                const fillChunkSize = 1024 * 512;
-                for (let i = 0; i < len; i += fillChunkSize) {
-                    const end = Math.min(i + fillChunkSize, len);
-                    for (let j = i; j < end; j++) {
-                        bytes[j] = binaryString.charCodeAt(j);
-                    }
-                    if (i + fillChunkSize < len) {
-                        await new Promise(r => setTimeout(r, 0));
-                    }
-                }
-                
-                binaryString = null; // Free memory
-                
                 const loadingTask = pdfjsLib.getDocument({
                     data: bytes,
                     cMapUrl: 'https://unpkg.com/pdfjs-dist@3.11.174/cmaps/',
@@ -1952,11 +1959,6 @@ const PDFReaderWebView = ({ route, downloadedPdf, downloadPdf, pdfDownloadKey })
                 goToPage(currentPageNum - 1);
             }
         }
-
-        // Listen for PDF data from React Native
-        window.loadPDFFromBase64 = function(base64Data) {
-            loadPDF(base64Data);
-        };
 
         // Signal that WebView is ready to receive PDF data
         window.ReactNativeWebView.postMessage(JSON.stringify({
