@@ -614,5 +614,8 @@
     "Watch all videos to activate your free subscription.": "برای فعال‌سازی اشتراک رایگان، همه ویدئوها را تا انتها تماشا کنید.",
     "Video {{current}} of {{total}}": "ویدئوی {{current}} از {{total}}",
     "Video {{current}} of {{total}} completed. The next video is starting.": "ویدئوی {{current}} از {{total}} با موفقیت تماشا شد. ویدئوی بعدی پخش می‌شود.",
-    "The ad sequence stopped. Start again and watch all videos to activate your free subscription.": "تماشای تبلیغ‌ها متوقف شد. برای دریافت اشتراک رایگان، فرایند را دوباره شروع کنید و همه ویدئوها را ببینید."
+    "The ad sequence stopped. Start again and watch all videos to activate your free subscription.": "تماشای تبلیغ‌ها متوقف شد. برای دریافت اشتراک رایگان، فرایند را دوباره شروع کنید و همه ویدئوها را ببینید.",
+    "Reward progress": "پیشرفت دریافت اشتراک",
+    "Now playing": "در حال پخش",
+    "{{count}} videos": "{{count}} ویدئو"
 }
