@@ -63,10 +63,6 @@ export default function RewardedAdEntry({ compact = false }) {
                 <Text style={[styles.subtitle, { color: colors.text }]}>
                     {requiredAds === 1 ? 'با تماشای کامل یک ویدئوی تبلیغاتی' : `با تماشای کامل ${requiredAds} ویدئوی تبلیغاتی پشت سر هم`}
                 </Text>
-                <View style={[styles.countBadge, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                    <Ionicons name="videocam-outline" size={14} color={colors.primary} />
-                    <Text style={[styles.countBadgeText, { color: colors.primary }]}>{t("{{count}} videos", { count: requiredAds })}</Text>
-                </View>
             </View>
             <Ionicons name="chevron-back" size={20} color={colors.text} />
         </Pressable>
@@ -82,6 +78,4 @@ const styles = StyleSheet.create({
     content: { flex: 1, gap: 4 },
     title: { fontFamily: 'VazirBold', fontSize: 13, textAlign: 'right' },
     subtitle: { fontFamily: 'VazirBold', fontSize: 13, lineHeight: 23, textAlign: 'right' },
-    countBadge: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 20, borderWidth: 1 },
-    countBadgeText: { fontFamily: 'VazirBold', fontSize: 11 },
 });
