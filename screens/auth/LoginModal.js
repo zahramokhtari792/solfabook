@@ -7,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useDispatch, useSelector } from 'react-redux';
 
 import { mainUri, uri } from '../../services/URL';
-import { fetchUser } from '../../slices/userSlice';
+import { emptyUser, fetchUser } from '../../slices/userSlice';
 
 import { themeColor0, themeColor1, themeColor10, themeColor3, themeColor4, themeColor5 } from '../../theme/Color';
 import Button from '../../components/Button';
@@ -70,6 +70,7 @@ export default function LoginModal() {
         if (!userToken) throw new Error('Authentication token was not returned.');
         await AsyncStorage.setItem('userId', String(data?.userId ?? ''));
         await AsyncStorage.setItem('userToken', userToken);
+        dispatch(emptyUser());
         dispatch(setToken(userToken));
         dispatch(fetchUser(userToken));
         setEmail('');
@@ -205,6 +206,7 @@ export default function LoginModal() {
                 const userToken = response?.data?.token?.replace('"', "");
                 await AsyncStorage.setItem('userId', userId);
                 await AsyncStorage.setItem('userToken', userToken);
+                dispatch(emptyUser());
                 dispatch(setToken(userToken));
                 dispatch(fetchUser(userToken));
                 setPhone('');
@@ -231,8 +233,9 @@ export default function LoginModal() {
                 const userToken = response?.data?.token?.replace('"', "");
                 await AsyncStorage.setItem('userId', userId);
                 await AsyncStorage.setItem('userToken', userToken);
-                dispatch(fetchUser(userToken));
+                dispatch(emptyUser());
                 dispatch(setToken(userToken));
+                dispatch(fetchUser(userToken));
                 setPhone('');
                 setValue('');
                 setCode(false);

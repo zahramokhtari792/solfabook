@@ -505,5 +505,9 @@
     "Video {{current}} of {{total}}": "ڤیدیۆی {{current}} لە {{total}}",
     "Video {{current}} of {{total}} completed. The next video is starting.": "ڤیدیۆی {{current}} لە {{total}} تەواو بوو. ڤیدیۆی دواتر دەست پێ دەکات.",
     "The ad sequence stopped. Start again and watch all videos to activate your free subscription.": "زنجیرەی ڕیکلامەکان وەستا. بۆ چالاککردنی بەشداریکردنی بەخۆڕایی، دووبارە دەست پێ بکە و هەموو ڤیدیۆکان ببینە.",
-    "Results in podcasts": "ئەنجامەکان لە پۆدکاستەکاندا"
+    "Results in podcasts": "ئەنجامەکان لە پۆدکاستەکاندا",
+    "Complete your profile": "پڕکردنەوەی زانیارییەکانی ئەکاونت",
+    "Enter your name to continue using SolfaBook.": "بۆ بەردەوامبوون لە بەکارهێنانی سلڤابووک، ناوت بنووسە.",
+    "Please enter your real name.": "تکایە ناوی ڕاستەقینەی خۆت بنووسە.",
+    "Continue": "بەردەوام بە"
 }
