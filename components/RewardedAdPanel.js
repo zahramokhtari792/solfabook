@@ -151,14 +151,15 @@ export default function RewardedAdPanel({ onRewardGranted }) {
         }
     };
 
-    const onVideoLoad = ({ duration }) => {
+    const onVideoLoad = ({ duration }, sessionId) => {
         const view = activeSessionRef.current;
-        if (view && Number.isFinite(duration) && duration > 0) view.duration = duration;
+        if (view?.id !== sessionId) return;
+        if (Number.isFinite(duration) && duration > 0) view.duration = duration;
     };
 
-    const sendHeartbeat = async ({ currentTime }) => {
+    const sendHeartbeat = async ({ currentTime }, sessionId) => {
         const view = activeSessionRef.current;
-        if (!view || view.completing || view.closed || !Number.isFinite(currentTime)) return;
+        if (view?.id !== sessionId || view.completing || view.closed || !Number.isFinite(currentTime)) return;
         view.position = Math.max(view.position, currentTime);
         try {
             await view.progress.report(view.position);
@@ -169,9 +170,9 @@ export default function RewardedAdPanel({ onRewardGranted }) {
         }
     };
 
-    const complete = async () => {
+    const complete = async sessionId => {
         const view = activeSessionRef.current;
-        if (!view || view.closed || view.completing) return;
+        if (view?.id !== sessionId || view.closed || view.completing) return;
         view.completing = true;
         setBusy(true);
         let confirmedByServer = false;
@@ -228,6 +229,14 @@ export default function RewardedAdPanel({ onRewardGranted }) {
         }
     };
 
+    const handleVideoError = sessionId => {
+        const view = activeSessionRef.current;
+        if (view?.id !== sessionId || view.completing) return;
+        setMessage("The video could not be played.");
+        console.warn('[RewardedAds] video playback failed');
+        endSession(view);
+    };
+
     // While no viewing opportunity is available, hide the entire feature.
     // Keep an already-started video mounted until it finishes or is cancelled.
     const canShowOffer = !!status?.enabled && !!status?.has_available_ad
@@ -249,7 +258,7 @@ export default function RewardedAdPanel({ onRewardGranted }) {
             {!!message && <Text accessibilityRole="alert" style={[styles.message, { color: colors.text, fontFamily }]}>{t(message)}{errorCode ? ` (${errorCode})` : ''}</Text>}
             {!!status?.enabled && ((!!token && status.can_watch) || (!token && status.has_available_ad)) && <Pressable accessibilityRole="button" onPress={!token ? showModal : start} disabled={busy}
                 style={[styles.action, { backgroundColor: colors.primary || '#961D5A' }]}>
-                {busy ? <ActivityIndicator color="#fff" /> : <Text style={[styles.actionText, { fontFamily }]}>{t(!token ? "Sign in and activate free subscription" : "Watch a video and activate subscription")}</Text>}
+                {busy ? <ActivityIndicator color="#fff" /> : <Text style={[styles.actionText, { fontFamily }]}>{t(!token ? "Sign in and activate free subscription" : "Watch {{count}} videos and activate subscription", { count: status?.required_ads_per_reward || 1 })}</Text>}
             </Pressable>}
             <Pressable accessibilityRole="link" onPress={() => Linking.openURL(`${mainUri}/advertise`)} style={styles.requestLink}>
                 <Text style={[styles.requestText, { color: colors.text, fontFamily }]}>{t("Advertise your business")}</Text>
@@ -268,16 +277,10 @@ export default function RewardedAdPanel({ onRewardGranted }) {
                             repeat={false}
                             resizeMode="contain"
                             progressUpdateInterval={1000}
-                            onLoad={onVideoLoad}
-                            onProgress={sendHeartbeat}
-                            onEnd={complete}
-                            onError={() => {
-                                const view = activeSessionRef.current;
-                                if (!view || view.completing) return;
-                                setMessage("The video could not be played.");
-                                console.warn('[RewardedAds] video playback failed');
-                                endSession(view);
-                            }}
+                            onLoad={event => onVideoLoad(event, session.id)}
+                            onProgress={event => sendHeartbeat(event, session.id)}
+                            onEnd={() => complete(session.id)}
+                            onError={() => handleVideoError(session.id)}
                         />
                         <Text style={[styles.videoHint, { fontFamily }]}>{t(busy ? "Verifying advertisement viewing..." : "Watch all videos to activate your free subscription.")}</Text>
                         <Pressable accessibilityRole="button" onPress={cancelSession} disabled={busy} style={styles.close}>
