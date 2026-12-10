@@ -1,3 +1,4 @@
+import { useInternetStatus } from '../../hooks/useInternetStatus';
 import { useOfflineSubscription } from '../../components/OfflineSubscriptionProvider';
 import { downloadLibraryFile } from '../../services/offlineDownloadJobs';
 import { useOfflineDownloadRevision } from '../../hooks/useOfflineDownloads';
@@ -45,7 +46,8 @@ const VideoPlayer = ({ route, navigation }) => {
 
   const [videoIndex, setVideoIndex] = useState(0)
   const downloadRevision = useOfflineDownloadRevision()
-  const { valid: offlineValid } = useOfflineSubscription();
+  const { cacheDirectory, canDownloadPath, filterData } = useOfflineSubscription();
+  const isOnline = useInternetStatus();
 
   const [downloadedMap, setDownloadedMap] = useState({})
   const [localUri, setLocalUri] = useState(null)
@@ -57,7 +59,7 @@ const VideoPlayer = ({ route, navigation }) => {
   const getPaths = (item, index) => {
 
     const id = item?.id ?? index
-    const dir = `${FileSystem.documentDirectory}video-cache/`
+    const dir = cacheDirectory(file?.id, item?.id, 'video')
 
     const fileName = item?.file_path?.split('/').pop()
 
@@ -118,12 +120,14 @@ const VideoPlayer = ({ route, navigation }) => {
     networkMode: 'offlineFirst',
     retry: false,
 
-    refetchOnMount: false,
+    refetchOnMount: isOnline ? 'always' : false,
     refetchOnWindowFocus: false
 
   })
 
-  const videos = useMemo(() => data || [], [data])
+  const accessibleData = useMemo(() => isOnline === false ? filterData(['video-player', file?.id, token], data) : data, [isOnline, data, filterData]);
+  const videos = useMemo(() => accessibleData || [], [accessibleData])
+  useEffect(() => { if (videoIndex >= videos.length) setVideoIndex(0); }, [videos.length, videoIndex]);
 
   /* ---------------- Scan downloaded videos ---------------- */
 
@@ -260,8 +264,8 @@ const VideoPlayer = ({ route, navigation }) => {
   if (isLoading && !data) {
     return <Loader />
   }
-  if (isError) {
-    return <LibraryFileLoadError error={error} onRetry={refetch} />
+  if ((isError && !data) || (data && !videos.some(item => item?.file_path))) {
+    return <LibraryFileLoadError error={error || new Error('فایل ویدئویی آفلاین در دسترس نیست.')} onRetry={refetch} />
   }
 
   /* ---------------- UI ---------------- */
@@ -331,7 +335,7 @@ const VideoPlayer = ({ route, navigation }) => {
                   color={themeColor0.bgColor(1)}
                   size={22}
                   onPress={() => {
-                    if (offlineValid) downloadHandler(item, index);
+                    if (canDownloadPath(localPath)) downloadHandler(item, index);
                     else navigation.navigate('Subscription');
                   }}
                 />

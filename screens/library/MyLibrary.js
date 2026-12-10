@@ -1,4 +1,4 @@
-import { withOfflineSubscription } from '../../components/OfflineSubscriptionProvider';
+import { withOfflineSubscription, useOfflineSubscription } from '../../components/OfflineSubscriptionProvider';
 import { SafeAreaView, StyleSheet, Text, View } from 'react-native'
 import React, { useEffect, useMemo, useState } from 'react'
 import { useNewStyles } from '../../styles/NewStyles';
@@ -22,6 +22,7 @@ import { fetchUser } from '../../slices/userSlice'
 const Tab = createMaterialTopTabNavigator();
 const MyLibrary = () => {
   const isOnline = useInternetStatus();
+  const { valid } = useOfflineSubscription();
 
   const { t } = useTranslation()
   const userToken = useSelector(state => state.auth?.token);
@@ -60,7 +61,7 @@ const MyLibrary = () => {
       }}>
         <Tab.Screen name="MyFiles" component={MyFiles} options={{ title: t('File') }} />
         <Tab.Screen name="MyAlbum" component={MyAlbum} options={{ title: t('Album') }} />
-        {isOnline === false && <Tab.Screen name="DownloadedPodcasts" component={DownloadedPodcasts} options={{ title: t('Podcasts') }} />}
+        {isOnline === false && valid && <Tab.Screen name="DownloadedPodcasts" component={DownloadedPodcasts} options={{ title: t('Podcasts') }} />}
         {isOnline && <Tab.Screen name="Bookmarks" component={Bookmarks} options={{ title: t('Saved') }} />}
         {isOnline && <Tab.Screen name="MyFavorite" component={MyFavorite} options={{ title: t('Favorite') }} />}
       </Tab.Navigator>
@@ -68,6 +69,6 @@ const MyLibrary = () => {
   )
 }
 
-export default withOfflineSubscription(MyLibrary)
+export default withOfflineSubscription(MyLibrary, { library: true })
 
 const styles = StyleSheet.create({})

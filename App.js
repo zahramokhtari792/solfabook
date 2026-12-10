@@ -152,11 +152,11 @@ i18n
     interpolation: { escapeValue: false },
   });
 
-const OfflinePDFReader = withOfflineSubscription(PDFReader);
-const OfflineMusicPlayer = withOfflineSubscription(MusicPlayer);
-const OfflineVideoPlayer = withOfflineSubscription(VideoPlayer);
-const OfflinePictureAudio = withOfflineSubscription(PictureAudio);
-const OfflineLibrary = withOfflineSubscription(OfflineStack);
+const OfflinePDFReader = withOfflineSubscription(PDFReader, { paidContent: true });
+const OfflineMusicPlayer = withOfflineSubscription(MusicPlayer, { paidContent: true });
+const OfflineVideoPlayer = withOfflineSubscription(VideoPlayer, { paidContent: true });
+const OfflinePictureAudio = withOfflineSubscription(PictureAudio, { paidContent: true });
+const OfflineLibrary = withOfflineSubscription(OfflineStack, { library: true });
 const OfflinePodcastDetails = withOfflineSubscription(PodcastDetails);
 const Stack = createNativeStackNavigator();
 export default function App() {

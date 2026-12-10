@@ -1,5 +1,5 @@
 import * as FileSystem from 'expo-file-system/legacy';
-import { assertOfflineSubscriptionValid, createOfflineDownloadResumable, subscribeOfflineMediaPurge } from './offlineSubscription';
+import { assertLibraryDownloadAccess, isPaidCachePath, createOfflineDownloadResumable, subscribeOfflineMediaPurge } from './offlineSubscription';
 
 // One job per destination, independent across screens and file types.
 // The registry lives outside React so unmounting a player cannot reset a job.
@@ -30,7 +30,7 @@ function publish(key, state) {
 export function runOfflineDownload(key, work) {
     const existing = jobs.get(key);
     if (existing) return existing.promise;
-    const job = { canceled: false, cancel: null, promise: null };
+    const job = { canceled: false, cancel: null, promise: null, paid: isPaidCachePath(key) };
     // Reserve synchronously before any await, including directory creation.
     const progress = fraction => {
         if (job.canceled || jobs.get(key) !== job) return;
@@ -54,24 +54,24 @@ export function runOfflineDownload(key, work) {
     return job.promise;
 }
 
-export async function cancelAllOfflineDownloadJobs() {
-    const active = [...jobs.values()];
+export async function cancelAllOfflineDownloadJobs(subscriptionOnly = false) {
+    const active = [...jobs.values()].filter(job => !subscriptionOnly || !job.paid);
     active.forEach(job => { job.canceled = true; });
     await Promise.all(active.map(job => Promise.resolve().then(() => job.cancel?.()).catch(() => {})));
 }
 
 subscribeOfflineMediaPurge(() => {
-    states.clear();
+    for (const key of states.keys()) if (!isPaidCachePath(key)) states.delete(key);
     revision++;
     listeners.forEach(listener => { try { listener(); } catch {} });
 });
 
 export function downloadLibraryFile(remote, localPath, { markerPath, options = {} } = {}) {
     return runOfflineDownload(localPath, async (progress, job) => {
-        const token = await assertOfflineSubscriptionValid();
+        const token = await assertLibraryDownloadAccess(null, localPath);
         const check = async () => {
             if (job.canceled) throw new Error('Download canceled');
-            await assertOfflineSubscriptionValid(token);
+            await assertLibraryDownloadAccess(token, localPath);
             if (job.canceled) throw new Error('Download canceled');
         };
         const temp = localPath + '.part';
@@ -89,7 +89,7 @@ export function downloadLibraryFile(remote, localPath, { markerPath, options = {
             const task = await createOfflineDownloadResumable(remote, temp, options, event => {
                 const expected = Number(event?.totalBytesExpectedToWrite);
                 if (expected > 0) progress(Number(event?.totalBytesWritten) / expected);
-            });
+            }, localPath);
             job.cancel = () => task.cancelAsync();
             await check();
             const result = await task.downloadAsync();

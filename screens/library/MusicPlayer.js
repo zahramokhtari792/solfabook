@@ -53,7 +53,7 @@ const MusicPlayer = ({ route, navigation }) => {
   const [playNow, setPlayNow] = useState(false)
 
   const downloadRevision = useOfflineDownloadRevision()
-  const { valid: offlineValid } = useOfflineSubscription();
+  const { cacheDirectory, canDownloadPath, filterData } = useOfflineSubscription();
   const [downloadedTracks, setDownloadedTracks] = useState({})
   const [preferLocalMap, setPreferLocalMap] = useState({})
 
@@ -126,17 +126,21 @@ const MusicPlayer = ({ route, navigation }) => {
     networkMode: 'offlineFirst',
     retry: false,
 
-    refetchOnMount: isAlbum && isOnline ? 'always' : false,
+    refetchOnMount: isOnline ? 'always' : false,
     refetchOnWindowFocus: false,
   })
 
-  const audio = useMemo(() => data?.audio || [], [data])
-  const galleries = useMemo(() => data?.galleries || [], [data])
+  const accessibleData = useMemo(() => isOnline === false ? filterData(['music-player-files', file?.id, isAlbum ? 'album-tracks-v2' : 'file-audio', userToken], data) : data, [isOnline, data, filterData]);
+  const audio = useMemo(() => accessibleData?.audio || [], [accessibleData])
+  const galleries = useMemo(() => accessibleData?.galleries || [], [accessibleData])
+  useEffect(() => {
+    if (musicIndex >= audio.length) { setPlaying(false); setMusicIndex(0); }
+  }, [audio.length, musicIndex]);
 
   const getLocalPaths = (item, index) => {
 
     const trackId = item?.id ?? item?.file_gallery_id ?? index
-    const cacheDir = `${FileSystem.documentDirectory}audio-cache/`
+    const cacheDir = cacheDirectory(file?.id, item?.id ?? item?.file_gallery_id, 'audio')
 
     const fileName = item?.file_path
       ? item.file_path.split('/').pop()
@@ -335,8 +339,8 @@ const MusicPlayer = ({ route, navigation }) => {
   if (isLoading && !data) {
     return <Loader />
   }
-  if (isError) {
-    return <LibraryFileLoadError error={error} onRetry={refetch} />
+  if ((isError && !data) || (data && !audio.some(item => item?.file_path))) {
+    return <LibraryFileLoadError error={error || new Error('فایل صوتی آفلاین در دسترس نیست.')} onRetry={refetch} />
   }
 
   const coverPath =
@@ -378,6 +382,7 @@ const MusicPlayer = ({ route, navigation }) => {
             ? (
               <AudioPlayer
                 audio={audio}
+                libraryFileId={file?.id}
                 setIndex={setMusicIndex}
                 index={musicIndex}
                 playing={playing}
@@ -451,7 +456,7 @@ const MusicPlayer = ({ route, navigation }) => {
                     size={20}
                     onPress={async () => {
                       if (!item?.file_path) return;
-                      if (!offlineValid) {
+                      if (!canDownloadPath(localPath)) {
                         navigation.navigate('Subscription');
                         return;
                       }

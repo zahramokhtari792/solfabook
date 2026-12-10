@@ -1,3 +1,7 @@
+import OfflineDownloadControl from '../../components/OfflineDownloadControl';
+import { useNavigation } from '@react-navigation/native';
+import { useInternetStatus } from '../../hooks/useInternetStatus';
+import { useOfflineSubscription } from '../../components/OfflineSubscriptionProvider';
 import { downloadLibraryFile } from '../../services/offlineDownloadJobs';
 import { useOfflineDownloadRevision } from '../../hooks/useOfflineDownloads';
 import {
@@ -35,6 +39,9 @@ const PictureAudio = ({ route }) => {
   const NewStyles = useNewStyles(lang)
 
   const userToken = useSelector(state => state.auth?.token)
+  const { cacheDirectory, filterData, canDownloadPath } = useOfflineSubscription();
+  const navigation = useNavigation();
+  const isOnline = useInternetStatus();
   useSubscriptionContentView(id, userToken);
 
   const [musicIndex, setMusicIndex] = useState(0)
@@ -93,13 +100,43 @@ const PictureAudio = ({ route }) => {
     networkMode: 'offlineFirst',
     retry: false,
 
-    refetchOnMount: false,
+    refetchOnMount: isOnline ? 'always' : false,
     refetchOnWindowFocus: false
 
   })
 
-  const imageData = useMemo(() => data?.image ?? [], [data])
-  const audio = useMemo(() => data?.audio ?? [], [data])
+  const accessibleData = useMemo(() => isOnline === false ? filterData(['picture-audio', id, userToken], data) : data, [isOnline, data, filterData]);
+  const imageData = useMemo(() => accessibleData?.image ?? [], [accessibleData])
+  const audio = useMemo(() => accessibleData?.audio ?? [], [accessibleData])
+  const image = imageData[0];
+  const imageDownloadKey = image?.file_path
+    ? cacheDirectory(id, image.id, 'image') + image.id + '_' + image.file_path.split('/').pop()
+    : null;
+  const [localImageUri, setLocalImageUri] = useState(null);
+
+  useEffect(() => {
+    let live = true;
+    setLocalImageUri(null);
+    if (imageDownloadKey) {
+      Promise.all([FileSystem.getInfoAsync(imageDownloadKey), FileSystem.getInfoAsync(imageDownloadKey + '.complete')])
+        .then(([info, marker]) => {
+          if (live && info.exists && info.size > 0 && marker.exists) setLocalImageUri(info.uri);
+        }).catch(() => {});
+    }
+    return () => { live = false; };
+  }, [imageDownloadKey, downloadRevision]);
+
+  const downloadImage = async () => {
+    if (!imageDownloadKey || !canDownloadPath(imageDownloadKey)) return;
+    try {
+      const result = await downloadLibraryFile(encodeURI(dlUrl + '/' + image.file_path), imageDownloadKey,
+        { markerPath: imageDownloadKey + '.complete' });
+      setLocalImageUri(result.uri);
+    } catch {}
+  };
+  useEffect(() => {
+    if (musicIndex >= audio.length) { setPlaying(false); setMusicIndex(0); }
+  }, [audio.length, musicIndex]);
 
   /* ---------------- Local file helpers ---------------- */
 
@@ -107,7 +144,7 @@ const PictureAudio = ({ route }) => {
 
     const trackId = item?.id ?? item?.file_gallery_id ?? index
 
-    const dir = `${FileSystem.documentDirectory}audio-cache/`
+    const dir = cacheDirectory(id, item?.id ?? item?.file_gallery_id, 'audio')
 
     const fileName = item?.file_path?.split('/').pop()
 
@@ -221,14 +258,16 @@ const PictureAudio = ({ route }) => {
     try {
       await downloadLibraryFile(encodeURI(`${dlUrl}/${item.file_path}`), localPath, { markerPath: donePath });
       setDownloadedTracks(prev => ({ ...prev, [trackId]: true }));
+      // A picture-and-audio purchase should also retain its companion image.
+      if (imageDownloadKey && !localImageUri) await downloadImage();
     } catch {}
   }
 
   if (isLoading && !data) {
     return <Loader />
   }
-  if (isError) {
-    return <LibraryFileLoadError error={error} onRetry={refetch} />
+  if ((isError && !data) || (data && !audio.length && !imageData.length)) {
+    return <LibraryFileLoadError error={error || new Error('محتوای آفلاین در دسترس نیست.')} onRetry={refetch} />
   }
 
   /* ---------------- UI ---------------- */
@@ -261,6 +300,7 @@ const PictureAudio = ({ route }) => {
 
             <AudioPlayer
               audio={audio}
+              libraryFileId={id}
               playing={playing}
               setPlaying={setPlaying}
               index={musicIndex}
@@ -269,7 +309,7 @@ const PictureAudio = ({ route }) => {
               downloadedTracks={downloadedTracks}
               initialLocalUri={initialLocalUri}
               initialSourceType={initialSourceType}
-              artworkUri={imageData?.[0]?.file_path ? `${dlUrl}/${imageData[0].file_path}` : undefined}
+              artworkUri={localImageUri || (image?.file_path ? `${dlUrl}/${image.file_path}` : undefined)}
             />
 
           ) : (
@@ -282,11 +322,21 @@ const PictureAudio = ({ route }) => {
 
       )}
 
+      {imageDownloadKey && (!audio.length || (Object.keys(downloadedTracks).length > 0 && !localImageUri)) && (
+        <OfflineDownloadControl
+          style={{ alignSelf: 'flex-end', marginHorizontal: 15, padding: 5 }}
+          downloadKey={imageDownloadKey}
+          downloaded={!!localImageUri}
+          color={themeColor0.bgColor(1)}
+          onPress={() => canDownloadPath(imageDownloadKey) ? downloadImage() : navigation.navigate('Subscription')}
+        />
+      )}
+
       <View style={{ flex: 1 }}>
 
         <Image
           style={{ height: '100%', width: '100%', resizeMode: 'contain' }}
-          source={{ uri: `${dlUrl}/${imageData?.[0]?.file_path}` }}
+          source={{ uri: localImageUri || (dlUrl + '/' + image?.file_path) }}
         />
 
       </View>

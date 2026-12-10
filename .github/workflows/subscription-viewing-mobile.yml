@@ -19,5 +19,7 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Verify paid offline access policy
+        run: node --test tests/paidOfflineAccess.test.cjs
       - name: Validate Expo bundle
         run: npx expo export --platform all --output-dir dist

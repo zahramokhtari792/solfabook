@@ -1,3 +1,5 @@
+import { useInternetStatus } from '../../hooks/useInternetStatus';
+import { useOfflineSubscription } from '../../components/OfflineSubscriptionProvider';
 import { downloadLibraryFile } from '../../services/offlineDownloadJobs';
 import { useOfflineDownloadRevision } from '../../hooks/useOfflineDownloads';
 import {
@@ -42,6 +44,8 @@ const PDFReader = ({ route }) => {
 
   const id = route?.params?.id;
   const userToken = useSelector(state => state.auth?.token);
+  const { cacheDirectory, filterData } = useOfflineSubscription();
+  const isOnline = useInternetStatus();
   const user = useSelector(state => state.user?.data);
   useSubscriptionContentView(id, userToken);
 
@@ -106,13 +110,14 @@ const PDFReader = ({ route }) => {
     networkMode: 'offlineFirst',
     retry: false,
 
-    refetchOnMount: false,
+    refetchOnMount: isOnline ? 'always' : false,
     refetchOnWindowFocus: false,
   });
 
-  const data = useMemo(() => fileData?.file_pdf || [], [fileData]);
-  const audio = useMemo(() => fileData?.file_audio || [], [fileData]);
-  const pdfDownloadKey = data?.[0]?.file_path ? `${FileSystem.documentDirectory}pdf-cache/${id}_${data[0].file_path.split('/').pop()}` : null;
+  const accessibleData = useMemo(() => isOnline === false ? filterData(['pdf-reader-files', id, userToken], fileData) : fileData, [isOnline, fileData, filterData]);
+  const data = useMemo(() => accessibleData?.file_pdf || [], [accessibleData]);
+  const audio = useMemo(() => accessibleData?.file_audio || [], [accessibleData]);
+  const pdfDownloadKey = data?.[0]?.file_path ? `${cacheDirectory(id, data[0].id, 'pdf')}${id}_${data[0].file_path.split('/').pop()}` : null;
 
   /* ---------------- Cookie ---------------- */
 
@@ -138,7 +143,7 @@ const PDFReader = ({ route }) => {
     (async () => {
       try {
         const fileName = data[0].file_path.split('/').pop();
-        const cacheDir = `${FileSystem.documentDirectory}pdf-cache/`;
+        const cacheDir = cacheDirectory(id, data[0].id, 'pdf');
         const localPath = `${cacheDir}${id}_${fileName}`;
         const donePath = `${localPath}.complete`;
 
@@ -155,7 +160,7 @@ const PDFReader = ({ route }) => {
     })();
 
     return () => { active = false };
-  }, [data, downloadRevision]);
+  }, [data, downloadRevision, pdfDownloadKey]);
 
   /* ---------------- Download PDF ---------------- */
 
@@ -177,8 +182,8 @@ const PDFReader = ({ route }) => {
 
   /* ---------------- Render ---------------- */
 
-  if (isError) {
-    return <LibraryFileLoadError error={error} onRetry={refetch} />;
+  if ((isError && !fileData) || (fileData && !data.some(item => item?.file_path))) {
+    return <LibraryFileLoadError error={error || new Error('فایل آفلاین در دسترس نیست.')} onRetry={refetch} />;
   }
 
   return (
