@@ -66,6 +66,7 @@ const SearchResult = ({ route }) => {
                     renderItem={renderPodcast}
                     keyExtractor={podcast => `podcast-${podcast.id}`}
                     scrollEnabled={false}
+                    style={{paddingHorizontal: '5%'}}
                     contentContainerStyle={{ paddingHorizontal: '5%' }}
                 />
             ) : (
