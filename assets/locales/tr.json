@@ -516,5 +516,12 @@
     "My Files": "Dosyalarım",
     "No common payment method for selected tracks.": "Seçilen parçaların ortak bir ödeme yöntemi yok. Lütfen seçiminizi değiştirin.",
     "Your subscription has expired.": "Aboneliğinizin süresi doldu.",
-    "Renew subscription": "Aboneliği yenile"
+    "Renew subscription": "Aboneliği yenile",
+    "Free subscription by watching {{count}} videos": "{{count}} video izleyerek ücretsiz abonelik",
+    "Watch all {{count}} complete videos to activate a subscription with offline downloads and dictionary access for {{minutes}} minutes. Access and offline files expire when this period ends.": "Çevrimdışı indirme ve sözlük erişimi içeren aboneliği {{minutes}} dakika etkinleştirmek için {{count}} reklam videosunun tamamını izleyin. Süre dolduğunda erişim ve çevrimdışı dosyalar sona erer.",
+    "Watch {{count}} videos and activate subscription": "{{count}} video izle ve aboneliği etkinleştir",
+    "Watch all videos to activate your free subscription.": "Ücretsiz aboneliğinizi etkinleştirmek için tüm videoları sonuna kadar izleyin.",
+    "Video {{current}} of {{total}}": "{{current}} / {{total}} video",
+    "Video {{current}} of {{total}} completed. The next video is starting.": "{{total}} videodan {{current}}. video tamamlandı. Sıradaki video başlıyor.",
+    "The ad sequence stopped. Start again and watch all videos to activate your free subscription.": "Reklam dizisi durdu. Ücretsiz aboneliği etkinleştirmek için yeniden başlayıp tüm videoları izleyin."
 }
