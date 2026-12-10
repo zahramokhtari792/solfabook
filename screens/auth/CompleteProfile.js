@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
     KeyboardAvoidingView,
-    Platform,
     ScrollView,
     Text,
     TextInput,
@@ -63,7 +62,7 @@ export default function CompleteProfile() {
             <StatusBar style={isDark ? 'light' : 'dark'} />
             <KeyboardAvoidingView
                 style={{ flex: 1 }}
-                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                behavior="padding"
             >
                 <ScrollView
                     contentContainerStyle={{
