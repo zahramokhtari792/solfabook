@@ -75,7 +75,7 @@ export default function CompleteProfile() {
                     keyboardShouldPersistTaps="handled"
                 >
                     <View style={{ width: '100%', maxWidth: 480, alignSelf: 'center', gap: 16 }}>
-                        <Text style={[NewStyles.title2, { color: colors.text, textAlign: langIsRTL(lang) ? 'right' : 'left' }]}>
+                        <Text style={[NewStyles.title, { color: colors.text, textAlign: langIsRTL(lang) ? 'right' : 'left' }]}>
                             {t('Complete your profile')}
                         </Text>
                         <Text style={[NewStyles.text, { color: colors.text, textAlign: langIsRTL(lang) ? 'right' : 'left', lineHeight: 26 }]}>
