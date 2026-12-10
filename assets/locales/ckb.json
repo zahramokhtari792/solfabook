@@ -518,5 +518,7 @@
     "Enter your email address to register or sign in with a one-time code.": "ناونیشانی ئیمەیڵەکەت بنووسە بۆ تۆمارکردن یان چوونەژوورەوە بە کۆدی یەکجارە.",
     "&": "و",
     "Submit": "ناردن",
-    "Didn't you receive a verification code?": "کۆدی پشتڕاستکردنەوەت پێ نەگەیشت؟"
+    "Didn't you receive a verification code?": "کۆدی پشتڕاستکردنەوەت پێ نەگەیشت؟",
+    "First Name": "ناوی یەکەم",
+    "Enter your first and last name to continue using SolfaBook.": "بۆ بەردەوامبوون لە بەکارهێنانی سۆلفابووک، ناو و پاشناوت بنووسە."
 }
