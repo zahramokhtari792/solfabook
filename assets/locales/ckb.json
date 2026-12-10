@@ -497,5 +497,12 @@
     "currency": "تمەن",
     "No common payment method for selected tracks.": "پارچە هەڵبژێردراوەکان ڕێگایەکی هاوبەشی پارەدانیان نییە. تکایە هەڵبژاردەکەت بگۆڕە.",
     "Your subscription has expired.": "ماوەی بەشداریکردنەکەت بەسەرچووە.",
-    "Renew subscription": "نوێکردنەوەی بەشداریکردن"
+    "Renew subscription": "نوێکردنەوەی بەشداریکردن",
+    "Free subscription by watching {{count}} videos": "بەشداریکردنی بەخۆڕایی بە بینینی {{count}} ڤیدیۆ",
+    "Watch all {{count}} complete videos to activate a subscription with offline downloads and dictionary access for {{minutes}} minutes. Access and offline files expire when this period ends.": "هەموو {{count}} ڤیدیۆی ڕیکلامییەکە تا کۆتایی ببینە بۆ چالاککردنی بەشداریکردن لەگەڵ داگرتنی ئۆفلاین و دەستگەیشتن بە فەرهەنگ بۆ ماوەی {{minutes}} خولەک. دوای کۆتایی ئەم ماوەیە، دەستگەیشتن و فایلە ئۆفلاینەکان بەسەر دەچن.",
+    "Watch {{count}} videos and activate subscription": "{{count}} ڤیدیۆ ببینە و بەشداریکردن چالاک بکە",
+    "Watch all videos to activate your free subscription.": "بۆ چالاککردنی بەشداریکردنی بەخۆڕایی، هەموو ڤیدیۆکان تا کۆتایی ببینە.",
+    "Video {{current}} of {{total}}": "ڤیدیۆی {{current}} لە {{total}}",
+    "Video {{current}} of {{total}} completed. The next video is starting.": "ڤیدیۆی {{current}} لە {{total}} تەواو بوو. ڤیدیۆی دواتر دەست پێ دەکات.",
+    "The ad sequence stopped. Start again and watch all videos to activate your free subscription.": "زنجیرەی ڕیکلامەکان وەستا. بۆ چالاککردنی بەشداریکردنی بەخۆڕایی، دووبارە دەست پێ بکە و هەموو ڤیدیۆکان ببینە."
 }

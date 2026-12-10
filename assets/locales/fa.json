@@ -607,5 +607,12 @@
     "Payment encountered an error.": "پرداخت با خطا مواجه شد.",
     "No common payment method for selected tracks.": "ترک‌های انتخاب‌شده روش پرداخت مشترکی ندارند. لطفاً ترکیب خرید را تغییر دهید.",
     "Your subscription has expired.": "اشتراک شما به پایان رسیده است.",
-    "Renew subscription": "تمدید اشتراک"
+    "Renew subscription": "تمدید اشتراک",
+    "Free subscription by watching {{count}} videos": "اشتراک رایگان با تماشای {{count}} ویدئو",
+    "Watch all {{count}} complete videos to activate a subscription with offline downloads and dictionary access for {{minutes}} minutes. Access and offline files expire when this period ends.": "با تماشای کامل {{count}} ویدئوی تبلیغاتی، اشتراک رایگان با امکان دانلود آفلاین و دسترسی به واژه‌نامه برای {{minutes}} دقیقه فعال می‌شود. اعتبار دسترسی و فایل‌های آفلاین با پایان این زمان تمام می‌شود.",
+    "Watch {{count}} videos and activate subscription": "تماشای {{count}} ویدئو و فعال‌سازی اشتراک",
+    "Watch all videos to activate your free subscription.": "برای فعال‌سازی اشتراک رایگان، همه ویدئوها را تا انتها تماشا کنید.",
+    "Video {{current}} of {{total}}": "ویدئوی {{current}} از {{total}}",
+    "Video {{current}} of {{total}} completed. The next video is starting.": "ویدئوی {{current}} از {{total}} با موفقیت تماشا شد. ویدئوی بعدی پخش می‌شود.",
+    "The ad sequence stopped. Start again and watch all videos to activate your free subscription.": "تماشای تبلیغ‌ها متوقف شد. برای دریافت اشتراک رایگان، فرایند را دوباره شروع کنید و همه ویدئوها را ببینید."
 }

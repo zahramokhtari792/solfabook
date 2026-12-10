@@ -36,6 +36,26 @@ export default function RewardedAdPanel({ onRewardGranted }) {
     const startingRef = useRef(false);
     const videoSource = useMemo(() => session ? { uri: session.advertisement.video_url } : null, [session]);
     const auth = { headers: { Accept: 'application/json', Authorization: `Bearer ${token}` }, timeout: 15000 };
+    const createSessionView = data => {
+        const view = {
+            ...data,
+            id: data.session_id,
+            auth,
+            closed: false,
+            completing: false,
+            startedAt: Date.now(),
+            duration: 0,
+            position: 0,
+            progress: null,
+        };
+        const active = () => activeSessionRef.current === view && !view.closed;
+        view.progress = createRewardedProgress(second => retryRewardedRequest(() =>
+            axios.post(`${uri}/rewarded-ads/${view.id}/heartbeat`, {
+                session_token: view.session_token,
+                position_seconds: second,
+            }, view.auth), active), active);
+        return view;
+    };
     const reportError = (error, stage) => {
         const details = rewardedErrorDetails(error, stage);
         console.warn('[RewardedAds]', { stage: details.stage, status: details.status, reason: details.reason });
@@ -104,7 +124,7 @@ export default function RewardedAdPanel({ onRewardGranted }) {
         const sub = AppState.addEventListener('change', next => {
             const view = activeSessionRef.current;
             if (next !== 'active' && view && !view.completing) {
-                setMessage("The advertisement stopped. Watch the video again from the beginning to activate your free subscription.");
+                setMessage(t("The ad sequence stopped. Start again and watch all videos to activate your free subscription."));
                 endSession(view);
             }
         });
@@ -119,13 +139,7 @@ export default function RewardedAdPanel({ onRewardGranted }) {
         setErrorCode(null);
         try {
             const { data } = await axios.post(`${uri}/rewarded-ads/start`, {}, auth);
-            const view = { ...data, id: data.session_id, auth, closed: false, completing: false,
-                startedAt: Date.now(), duration: 0, position: 0, progress: null };
-            const active = () => activeSessionRef.current === view && !view.closed;
-            view.progress = createRewardedProgress(second => retryRewardedRequest(() =>
-                axios.post(`${uri}/rewarded-ads/${view.id}/heartbeat`, {
-                    session_token: view.session_token, position_seconds: second,
-                }, view.auth), active), active);
+            const view = createSessionView(data);
             activeSessionRef.current = view;
             setSession(view);
         } catch (error) {
@@ -137,14 +151,15 @@ export default function RewardedAdPanel({ onRewardGranted }) {
         }
     };
 
-    const onVideoLoad = ({ duration }) => {
+    const onVideoLoad = ({ duration }, sessionId) => {
         const view = activeSessionRef.current;
-        if (view && Number.isFinite(duration) && duration > 0) view.duration = duration;
+        if (view?.id !== sessionId) return;
+        if (Number.isFinite(duration) && duration > 0) view.duration = duration;
     };
 
-    const sendHeartbeat = async ({ currentTime }) => {
+    const sendHeartbeat = async ({ currentTime }, sessionId) => {
         const view = activeSessionRef.current;
-        if (!view || view.completing || view.closed || !Number.isFinite(currentTime)) return;
+        if (view?.id !== sessionId || view.completing || view.closed || !Number.isFinite(currentTime)) return;
         view.position = Math.max(view.position, currentTime);
         try {
             await view.progress.report(view.position);
@@ -155,9 +170,9 @@ export default function RewardedAdPanel({ onRewardGranted }) {
         }
     };
 
-    const complete = async () => {
+    const complete = async sessionId => {
         const view = activeSessionRef.current;
-        if (!view || view.closed || view.completing) return;
+        if (view?.id !== sessionId || view.closed || view.completing) return;
         view.completing = true;
         setBusy(true);
         let confirmedByServer = false;
@@ -183,6 +198,24 @@ export default function RewardedAdPanel({ onRewardGranted }) {
                 axios.post(`${uri}/rewarded-ads/${view.id}/complete`, {
                     session_token: view.session_token,
                 }, view.auth), () => activeSessionRef.current === view && !view.closed);
+
+            if (data?.next_ad) {
+                // The server has committed this ad but has not granted access yet.
+                // Keep the modal open and immediately continue with the next session.
+                confirmedByServer = true;
+                if (data.status) setStatus(data.status);
+                const nextView = createSessionView(data.next_ad);
+                nextView.progressInfo = data.progress;
+                activeSessionRef.current = nextView;
+                setSession(nextView);
+                setBusy(false);
+                setMessage(t("Video {{current}} of {{total}} completed. The next video is starting.", {
+                    current: data.progress?.completed_ads || view.sequence_index || 1,
+                    total: data.progress?.required_ads || view.required_ads || status?.required_ads_per_reward || 1,
+                }));
+                return;
+            }
+
             if (data?.success !== true) throw new Error('Reward was not confirmed');
             confirmedByServer = true;
             setStatus(data.status);
@@ -196,17 +229,43 @@ export default function RewardedAdPanel({ onRewardGranted }) {
         }
     };
 
+    const handleVideoError = sessionId => {
+        const view = activeSessionRef.current;
+        if (view?.id !== sessionId || view.completing) return;
+        setMessage("The video could not be played.");
+        console.warn('[RewardedAds] video playback failed');
+        endSession(view);
+    };
+
     // While no viewing opportunity is available, hide the entire feature.
     // Keep an already-started video mounted until it finishes or is cancelled.
     const canShowOffer = !!status?.enabled && !!status?.has_available_ad
         && (!token || status?.can_watch === true);
     if (!session && !canShowOffer && !message) return null;
 
+    const requiredAds = Math.max(1, Number(status?.required_ads_per_reward) || 1);
+    const heading = requiredAds === 1
+        ? t("Free subscription by watching a video")
+        : t("Free subscription by watching {{count}} videos", { count: requiredAds });
+    const description = requiredAds === 1
+        ? t("Watch a complete video to activate a subscription with offline downloads and dictionary access for {{minutes}} minutes. Access and offline files expire when this period ends.", { minutes: status?.reward_minutes || 120 })
+        : t("Watch all {{count}} complete videos to activate a subscription with offline downloads and dictionary access for {{minutes}} minutes. Access and offline files expire when this period ends.", { count: requiredAds, minutes: status?.reward_minutes || 120 });
+    const actionLabel = !token
+        ? t("Sign in and activate free subscription")
+        : requiredAds === 1
+            ? t("Watch a video and activate subscription")
+            : t("Watch {{count}} videos and activate subscription", { count: requiredAds });
+    const videoHint = busy
+        ? t("Verifying advertisement viewing...")
+        : requiredAds === 1
+            ? t("Watch the entire video to activate your free subscription.")
+            : t("Watch all videos to activate your free subscription.");
+
     return (
         <View style={[styles.panel, { backgroundColor: colors.optionSurface || colors.surface, borderColor: colors.border || '#ddd2c4' }]}>
-            <Text style={[styles.heading, { color: colors.text, fontFamily }]}>{t("Free subscription by watching a video")}</Text>
+            <Text style={[styles.heading, { color: colors.text, fontFamily }]}>{heading}</Text>
             <Text style={[styles.description, { color: colors.text, fontFamily }]}>
-                {t("Watch a complete video to activate a subscription with offline downloads and dictionary access for {{minutes}} minutes. Access and offline files expire when this period ends.", { minutes: status?.reward_minutes || 120 })}
+                {description}
             </Text>
             {!!status?.ad_access_expires_at && (
                 <Text style={[styles.description, { color: colors.text, fontFamily }]}>{t("Subscription valid until: {{date}}", { date: formatDateTime(status.ad_access_expires_at) })}</Text>
@@ -217,7 +276,7 @@ export default function RewardedAdPanel({ onRewardGranted }) {
             {!!message && <Text accessibilityRole="alert" style={[styles.message, { color: colors.text, fontFamily }]}>{t(message)}{errorCode ? ` (${errorCode})` : ''}</Text>}
             {!!status?.enabled && ((!!token && status.can_watch) || (!token && status.has_available_ad)) && <Pressable accessibilityRole="button" onPress={!token ? showModal : start} disabled={busy}
                 style={[styles.action, { backgroundColor: colors.primary || '#961D5A' }]}>
-                {busy ? <ActivityIndicator color="#fff" /> : <Text style={[styles.actionText, { fontFamily }]}>{t(!token ? "Sign in and activate free subscription" : "Watch a video and activate subscription")}</Text>}
+                {busy ? <ActivityIndicator color="#fff" /> : <Text style={[styles.actionText, { fontFamily }]}>{actionLabel}</Text>}
             </Pressable>}
             <Pressable accessibilityRole="link" onPress={() => Linking.openURL(`${mainUri}/advertise`)} style={styles.requestLink}>
                 <Text style={[styles.requestText, { color: colors.text, fontFamily }]}>{t("Advertise your business")}</Text>
@@ -226,7 +285,9 @@ export default function RewardedAdPanel({ onRewardGranted }) {
                 <View style={styles.videoPage}>
                     {session && <>
                         <Text style={[styles.videoTitle, { fontFamily }]}>{session.advertisement?.title || t("Advertisement")}</Text>
+                        <Text style={[styles.videoProgress, { fontFamily }]}>{t("Video {{current}} of {{total}}", { current: session.sequence_index || 1, total: session.required_ads || status?.required_ads_per_reward || 1 })}</Text>
                         <Video
+                            key={session.id}
                             source={videoSource}
                             style={styles.video}
                             controls={false}
@@ -234,18 +295,12 @@ export default function RewardedAdPanel({ onRewardGranted }) {
                             repeat={false}
                             resizeMode="contain"
                             progressUpdateInterval={1000}
-                            onLoad={onVideoLoad}
-                            onProgress={sendHeartbeat}
-                            onEnd={complete}
-                            onError={() => {
-                                const view = activeSessionRef.current;
-                                if (!view || view.completing) return;
-                                setMessage("The video could not be played.");
-                                console.warn('[RewardedAds] video playback failed');
-                                endSession(view);
-                            }}
+                            onLoad={event => onVideoLoad(event, session.id)}
+                            onProgress={event => sendHeartbeat(event, session.id)}
+                            onEnd={() => complete(session.id)}
+                            onError={() => handleVideoError(session.id)}
                         />
-                        <Text style={[styles.videoHint, { fontFamily }]}>{t(busy ? "Verifying advertisement viewing..." : "Watch the entire video to activate your free subscription.")}</Text>
+                        <Text style={[styles.videoHint, { fontFamily }]}>{videoHint}</Text>
                         <Pressable accessibilityRole="button" onPress={cancelSession} disabled={busy} style={styles.close}>
                             <Text style={[styles.closeText, { fontFamily }]}>{t("Exit without activating subscription")}</Text>
                         </Pressable>
@@ -267,6 +322,7 @@ const styles = StyleSheet.create({
     requestText: { fontFamily: 'VazirBold', fontSize: 14, textAlign: 'center', textDecorationLine: 'underline' },
     videoPage: { flex: 1, justifyContent: 'center', alignItems: 'stretch', backgroundColor: '#000', paddingTop: 45, paddingBottom: 35 },
     videoTitle: { color: '#fff', fontFamily: 'VazirBold', textAlign: 'center', fontSize: 16, marginVertical: 12 },
+    videoProgress: { color: '#fff', fontFamily: 'VazirBold', textAlign: 'center', fontSize: 13, marginBottom: 8 },
     video: { flex: 1, width: '100%' },
     videoHint: { color: '#fff', fontFamily: 'VazirBold', textAlign: 'center', fontSize: 13, padding: 10 },
     close: { alignSelf: 'center', borderRadius: 8, backgroundColor: '#333', padding: 12 },

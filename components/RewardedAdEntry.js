@@ -43,11 +43,12 @@ export default function RewardedAdEntry({ compact = false }) {
     // the daily cap, has a paid plan, or no advertisement can be watched.
     if (!info?.enabled || !info?.has_available_ad || (token && !info.can_watch)) return null;
     const mins = Number(info.reward_minutes) || 120;
+    const requiredAds = Math.max(1, Number(info.required_ads_per_reward) || 1);
     const duration = mins % 60 === 0 ? `${mins / 60} ساعت` : `${mins} دقیقه`;
     return (
         <Pressable
             accessibilityRole="button"
-            accessibilityLabel="تماشای ویدئوی تبلیغاتی و فعال‌سازی اشتراک رایگان"
+            accessibilityLabel={requiredAds === 1 ? "تماشای ویدئوی تبلیغاتی و فعال‌سازی اشتراک رایگان" : `تماشای ${requiredAds} ویدئوی تبلیغاتی و فعال‌سازی اشتراک رایگان`}
             onPress={() => navigation.navigate('Subscription')}
             style={[styles.container, compact && styles.compact, {
                 backgroundColor: colors.optionSurface || colors.surface,
@@ -60,7 +61,7 @@ export default function RewardedAdEntry({ compact = false }) {
             <View style={styles.content}>
                 <Text style={[styles.title, { color: colors.text }]}>دریافت {duration} اشتراک رایگان</Text>
                 <Text style={[styles.subtitle, { color: colors.text }]}>
-                    با تماشای کامل یک ویدئوی تبلیغاتی
+                    {requiredAds === 1 ? 'با تماشای کامل یک ویدئوی تبلیغاتی' : `با تماشای کامل ${requiredAds} ویدئوی تبلیغاتی پشت سر هم`}
                 </Text>
             </View>
             <Ionicons name="chevron-back" size={20} color={colors.text} />

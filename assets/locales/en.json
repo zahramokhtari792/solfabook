@@ -548,5 +548,12 @@
     "My Files": "My Files",
     "No common payment method for selected tracks.": "The selected tracks do not share a payment method. Please change your selection.",
     "Your subscription has expired.": "Your subscription has expired.",
-    "Renew subscription": "Renew subscription"
+    "Renew subscription": "Renew subscription",
+    "Free subscription by watching {{count}} videos": "Free subscription by watching {{count}} videos",
+    "Watch all {{count}} complete videos to activate a subscription with offline downloads and dictionary access for {{minutes}} minutes. Access and offline files expire when this period ends.": "Watch all {{count}} complete videos to activate a subscription with offline downloads and dictionary access for {{minutes}} minutes. Access and offline files expire when this period ends.",
+    "Watch {{count}} videos and activate subscription": "Watch {{count}} videos and activate subscription",
+    "Watch all videos to activate your free subscription.": "Watch all videos to activate your free subscription.",
+    "Video {{current}} of {{total}}": "Video {{current}} of {{total}}",
+    "Video {{current}} of {{total}} completed. The next video is starting.": "Video {{current}} of {{total}} completed. The next video is starting.",
+    "The ad sequence stopped. Start again and watch all videos to activate your free subscription.": "The ad sequence stopped. Start again and watch all videos to activate your free subscription."
 }
