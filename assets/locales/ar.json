@@ -524,5 +524,12 @@
     "currency": "تومان",
     "No common payment method for selected tracks.": "لا توجد طريقة دفع مشتركة للمقاطع المحددة. يُرجى تغيير اختيارك.",
     "Your subscription has expired.": "انتهت صلاحية اشتراكك.",
-    "Renew subscription": "تجديد الاشتراك"
+    "Renew subscription": "تجديد الاشتراك",
+    "Free subscription by watching {{count}} videos": "اشتراك مجاني بمشاهدة {{count}} فيديوهات",
+    "Watch all {{count}} complete videos to activate a subscription with offline downloads and dictionary access for {{minutes}} minutes. Access and offline files expire when this period ends.": "شاهد جميع الفيديوهات الإعلانية وعددها {{count}} حتى النهاية لتفعيل اشتراك يتيح التنزيل دون اتصال والوصول إلى القاموس لمدة {{minutes}} دقيقة. تنتهي صلاحية الوصول والملفات المحمّلة بانتهاء هذه المدة.",
+    "Watch {{count}} videos and activate subscription": "شاهد {{count}} فيديوهات وفعّل الاشتراك",
+    "Watch all videos to activate your free subscription.": "شاهد جميع الفيديوهات حتى النهاية لتفعيل اشتراكك المجاني.",
+    "Video {{current}} of {{total}}": "الفيديو {{current}} من {{total}}",
+    "Video {{current}} of {{total}} completed. The next video is starting.": "اكتملت مشاهدة الفيديو {{current}} من {{total}}. سيبدأ الفيديو التالي.",
+    "The ad sequence stopped. Start again and watch all videos to activate your free subscription.": "توقفت سلسلة الإعلانات. ابدأ من جديد وشاهد جميع الفيديوهات لتفعيل اشتراكك المجاني."
 }
