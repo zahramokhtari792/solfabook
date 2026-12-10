@@ -243,11 +243,29 @@ export default function RewardedAdPanel({ onRewardGranted }) {
         && (!token || status?.can_watch === true);
     if (!session && !canShowOffer && !message) return null;
 
+    const requiredAds = Math.max(1, Number(status?.required_ads_per_reward) || 1);
+    const heading = requiredAds === 1
+        ? t("Free subscription by watching a video")
+        : t("Free subscription by watching {{count}} videos", { count: requiredAds });
+    const description = requiredAds === 1
+        ? t("Watch a complete video to activate a subscription with offline downloads and dictionary access for {{minutes}} minutes. Access and offline files expire when this period ends.", { minutes: status?.reward_minutes || 120 })
+        : t("Watch all {{count}} complete videos to activate a subscription with offline downloads and dictionary access for {{minutes}} minutes. Access and offline files expire when this period ends.", { count: requiredAds, minutes: status?.reward_minutes || 120 });
+    const actionLabel = !token
+        ? t("Sign in and activate free subscription")
+        : requiredAds === 1
+            ? t("Watch a video and activate subscription")
+            : t("Watch {{count}} videos and activate subscription", { count: requiredAds });
+    const videoHint = busy
+        ? t("Verifying advertisement viewing...")
+        : requiredAds === 1
+            ? t("Watch the entire video to activate your free subscription.")
+            : t("Watch all videos to activate your free subscription.");
+
     return (
         <View style={[styles.panel, { backgroundColor: colors.optionSurface || colors.surface, borderColor: colors.border || '#ddd2c4' }]}>
-            <Text style={[styles.heading, { color: colors.text, fontFamily }]}>{t("Free subscription by watching {{count}} videos", { count: status?.required_ads_per_reward || 1 })}</Text>
+            <Text style={[styles.heading, { color: colors.text, fontFamily }]}>{heading}</Text>
             <Text style={[styles.description, { color: colors.text, fontFamily }]}>
-                {t("Watch all {{count}} complete videos to activate a subscription with offline downloads and dictionary access for {{minutes}} minutes. Access and offline files expire when this period ends.", { count: status?.required_ads_per_reward || 1, minutes: status?.reward_minutes || 120 })}
+                {description}
             </Text>
             {!!status?.ad_access_expires_at && (
                 <Text style={[styles.description, { color: colors.text, fontFamily }]}>{t("Subscription valid until: {{date}}", { date: formatDateTime(status.ad_access_expires_at) })}</Text>
@@ -258,7 +276,7 @@ export default function RewardedAdPanel({ onRewardGranted }) {
             {!!message && <Text accessibilityRole="alert" style={[styles.message, { color: colors.text, fontFamily }]}>{t(message)}{errorCode ? ` (${errorCode})` : ''}</Text>}
             {!!status?.enabled && ((!!token && status.can_watch) || (!token && status.has_available_ad)) && <Pressable accessibilityRole="button" onPress={!token ? showModal : start} disabled={busy}
                 style={[styles.action, { backgroundColor: colors.primary || '#961D5A' }]}>
-                {busy ? <ActivityIndicator color="#fff" /> : <Text style={[styles.actionText, { fontFamily }]}>{t(!token ? "Sign in and activate free subscription" : "Watch {{count}} videos and activate subscription", { count: status?.required_ads_per_reward || 1 })}</Text>}
+                {busy ? <ActivityIndicator color="#fff" /> : <Text style={[styles.actionText, { fontFamily }]}>{actionLabel}</Text>}
             </Pressable>}
             <Pressable accessibilityRole="link" onPress={() => Linking.openURL(`${mainUri}/advertise`)} style={styles.requestLink}>
                 <Text style={[styles.requestText, { color: colors.text, fontFamily }]}>{t("Advertise your business")}</Text>
@@ -282,7 +300,7 @@ export default function RewardedAdPanel({ onRewardGranted }) {
                             onEnd={() => complete(session.id)}
                             onError={() => handleVideoError(session.id)}
                         />
-                        <Text style={[styles.videoHint, { fontFamily }]}>{t(busy ? "Verifying advertisement viewing..." : "Watch all videos to activate your free subscription.")}</Text>
+                        <Text style={[styles.videoHint, { fontFamily }]}>{videoHint}</Text>
                         <Pressable accessibilityRole="button" onPress={cancelSession} disabled={busy} style={styles.close}>
                             <Text style={[styles.closeText, { fontFamily }]}>{t("Exit without activating subscription")}</Text>
                         </Pressable>
