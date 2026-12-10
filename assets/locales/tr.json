@@ -537,5 +537,7 @@
     "Enter your email address to register or sign in with a one-time code.": "Kayıt olmak veya tek kullanımlık kodla giriş yapmak için e-posta adresinizi girin.",
     "&": "ve",
     "Submit": "Gönder",
-    "Didn't you receive a verification code?": "Doğrulama kodunu almadınız mı?"
+    "Didn't you receive a verification code?": "Doğrulama kodunu almadınız mı?",
+    "First Name": "Ad",
+    "Enter your first and last name to continue using SolfaBook.": "SolfaBook'u kullanmaya devam etmek için adınızı ve soyadınızı girin."
 }
