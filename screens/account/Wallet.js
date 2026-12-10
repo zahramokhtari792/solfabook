@@ -135,7 +135,7 @@ export default function Wallet({ navigation }) {
         <SafeAreaView style={NewStyles.container}>
             <CustomStatusBar />
             <KeyboardAvoidingView
-                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                behavior="padding"
                 keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}
                 style={{ flex: 1 }}
             >

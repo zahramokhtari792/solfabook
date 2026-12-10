@@ -560,5 +560,10 @@
     "Complete your profile": "Complete your profile",
     "Enter your name to continue using SolfaBook.": "Enter your name to continue using SolfaBook.",
     "Please enter your real name.": "Please enter your real name.",
-    "Continue": "Continue"
+    "Continue": "Continue",
+    "&": "&",
+    "Submit": "Submit",
+    "Didn't you receive a verification code?": "Didn't you receive a verification code?",
+    "First Name": "First Name",
+    "Enter your first and last name to continue using SolfaBook.": "Enter your first and last name to continue using SolfaBook."
 }

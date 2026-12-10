@@ -47,7 +47,7 @@ const Wallet = ({ modal, setModal }) => {
         }}>
 
             <TouchableWithoutFeedback onPress={() => { if (Platform.OS !== 'web') { setModal(false); } }}>
-                <KeyboardAvoidingView behavior={Platform.OS == "ios" ? 'height' : 'height'} keyboardVerticalOffset={Platform.OS === 'android' ? 0 : 0} style={{ flex: 1, backgroundColor: themeColor10.bgColor(0.2), }}>
+                <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={Platform.OS === 'android' ? 0 : 0} style={{ flex: 1, backgroundColor: themeColor10.bgColor(0.2), }}>
                     <View style={[styles.modal, { backgroundColor: colors.surface, paddingBottom:insets.bottom }, NewStyles.shadow]}>
                         <Text style={[NewStyles.title, { textAlign: 'center' }]}>
                             {t('Recharge wallet')}
