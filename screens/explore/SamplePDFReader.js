@@ -507,252 +507,256 @@ const PDF_VIEWER_HTML = `
                 return result;
             }
 
-            function getOutputScale(viewport) {
+            // Keep only nearby pages as bitmaps. All other pages retain their
+            // original-sized placeholders so scrolling and zoom stay stable.
+            var pageSlots = [];
+            var sampleRenderTask = null;
+            var sampleRenderRunning = false;
+            var sampleRenderRequested = false;
+            var sampleReadyGeneration = -1;
+            var sampleFailedGeneration = -1;
+            var sampleLayoutRunning = false;
+            var sampleRenderTimer = null;
+            var sampleLayoutQueue = Promise.resolve();
+            var MAX_SAMPLE_PIXELS = 6 * 1024 * 1024;
+            var MAX_SAMPLE_PAGE_PIXELS = 2 * 1024 * 1024;
+
+            function getOutputScale(viewport, budget) {
                 var width = Math.max(1, viewport.width);
                 var height = Math.max(1, viewport.height);
-                var deviceScale = Math.max(1, window.devicePixelRatio || 1);
-                var originalScale = Math.min(deviceScale, 2);
-
-                // Samples render every page. Bound additional memory across the
-                // document instead of allocating full HiDPI buffers on every page.
-                var extraPixelsPerPage = (8 * 1024 * 1024) /
-                    Math.max(1, pdfDocument ? pdfDocument.numPages : 1);
-                var maximumPixels = Math.min(
-                    16000000,
-                    width * height * originalScale * originalScale + extraPixelsPerPage
-                );
-
                 return Math.min(
-                    deviceScale,
-                    Math.sqrt(maximumPixels / (width * height)),
+                    Math.max(1, window.devicePixelRatio || 1),
+                    Math.sqrt(budget / (width * height)),
                     4096 / width,
                     4096 / height
                 );
             }
 
-            async function renderAllPages() {
-                if (!pdfDocument) {
+            function selectSampleSlots(slots, top, bottom) {
+                var visible = [];
+                var closest = null;
+                var closestDistance = Infinity;
+                var center = (top + bottom) / 2;
+                slots.forEach(function (slot) {
+                    var rect = slot.wrapper.getBoundingClientRect();
+                    if (rect.bottom > top && rect.top < bottom) visible.push(slot);
+                    var distance = Math.abs((rect.top + rect.bottom) / 2 - center);
+                    if (distance < closestDistance) {
+                        closest = slot;
+                        closestDistance = distance;
+                    }
+                });
+                if (!visible.length && closest) visible.push(closest);
+                // One nearby page on either side, but never eagerly render the entire document.
+                var first = visible[0];
+                var last = visible[visible.length - 1];
+                var result = visible.slice();
+                if (first && slots[first.number - 2]) result.push(slots[first.number - 2]);
+                if (last && slots[last.number]) result.push(slots[last.number]);
+                return result;
+            }
+
+            function releaseSampleSlot(slot) {
+                if (slot.canvas) {
+                    slot.canvas.remove();
+                    slot.canvas.width = 0;
+                    slot.canvas.height = 0;
+                    slot.canvas = null;
+                }
+                if (slot.page) {
+                    slot.page.cleanup();
+                    slot.page = null;
+                }
+            }
+
+            function scheduleSampleRender() {
+                clearTimeout(sampleRenderTimer);
+                sampleRenderTimer = setTimeout(function () {
+                    renderVisibleSamplePages();
+                }, 80);
+            }
+
+            async function renderVisibleSamplePages() {
+                if (sampleLayoutRunning || !pageSlots.length) return;
+                if (sampleRenderRunning) {
+                    sampleRenderRequested = true;
                     return;
                 }
-
-                var activeGeneration =
-                    ++renderGeneration;
-
-                var oldDocumentHeight =
-                    Math.max(
-                        document.documentElement.scrollHeight,
-                        document.body.scrollHeight,
-                        1
-                    );
-
-                var oldScrollRatio =
-                    window.scrollY /
-                    oldDocumentHeight;
-
-                var screenWidth =
-                    document.documentElement.clientWidth ||
-                    window.innerWidth ||
-                    320;
-
-                var availableWidth =
-                    Math.max(
-                        screenWidth - 16,
-                        280
-                    );
-
-                var pageNumber;
-
-                zoomInButton.disabled =
-                    true;
-
-                zoomOutButton.disabled =
-                    true;
-
-                pdfContainer.innerHTML = '';
-
-                showStatus(
-                    'در حال نمایش صفحات PDF...'
-                );
-
+                sampleRenderRunning = true;
+                sampleRenderRequested = false;
+                var generation = renderGeneration;
                 try {
-                    for (
-                        pageNumber = 1;
-                        pageNumber <= pdfDocument.numPages;
-                        pageNumber += 1
-                    ) {
-                        if (
-                            activeGeneration !==
-                            renderGeneration
-                        ) {
-                            return;
+                    var visual = window.visualViewport;
+                    var top = visual ? visual.offsetTop : 0;
+                    var bottom = top + (visual ? visual.height : window.innerHeight);
+                    var wanted = selectSampleSlots(pageSlots, top, bottom);
+                    if (!wanted.length) return;
+                    var keep = new Set(wanted);
+                    var budget = Math.min(MAX_SAMPLE_PAGE_PIXELS,
+                        Math.floor(MAX_SAMPLE_PIXELS / wanted.length));
+
+                    // Release distant pages and any over-budget old bitmaps before
+                    // allocating new ones, including when many small pages are visible.
+                    pageSlots.forEach(function (slot) {
+                        if (!keep.has(slot) ||
+                            (slot.canvas && slot.canvas.width * slot.canvas.height > budget)) {
+                            releaseSampleSlot(slot);
                         }
-
-                        var page =
-                            await pdfDocument.getPage(
-                                pageNumber
-                            );
-
-                        var originalViewport =
-                            page.getViewport({
-                                scale: 1
-                            });
-
-                        var fitScale =
-                            availableWidth /
-                            originalViewport.width;
-
-                        var viewport =
-                            page.getViewport({
-                                scale:
-                                    fitScale *
-                                    currentZoom
-                            });
-
-                        var outputScale =
-                            getOutputScale(
-                                viewport
-                            );
-
-                        var pageWrapper =
-                            document.createElement(
-                                'div'
-                            );
-
-                        var canvas =
-                            document.createElement(
-                                'canvas'
-                            );
-
-                        var canvasContext =
-                            canvas.getContext(
-                                '2d',
-                                {
-                                    alpha: false
-                                }
-                            );
-
-                        if (!canvasContext) {
-                            throw new Error(
-                                'Canvas در WebView در دسترس نیست.'
-                            );
-                        }
-
-                        pageWrapper.className =
-                            'pdf-page';
-
-                        canvas.width =
-                            Math.max(
-                                1,
-                                Math.floor(
-                                    viewport.width *
-                                    outputScale
-                                )
-                            );
-
-                        canvas.height =
-                            Math.max(
-                                1,
-                                Math.floor(
-                                    viewport.height *
-                                    outputScale
-                                )
-                            );
-
-                        canvas.style.width =
-                            Math.floor(
-                                viewport.width
-                            ) + 'px';
-
-                        canvas.style.height =
-                            Math.floor(
-                                viewport.height
-                            ) + 'px';
-
-                        pageWrapper.appendChild(
-                            canvas
-                        );
-
-                        pdfContainer.appendChild(
-                            pageWrapper
-                        );
-
-                        var renderContext = {
-                            canvasContext:
-                                canvasContext,
-
-                            viewport:
-                                viewport
-                        };
-
-                        if (outputScale !== 1) {
-                            renderContext.transform = [
-                                outputScale,
-                                0,
-                                0,
-                                outputScale,
-                                0,
-                                0
-                            ];
-                        }
-
-                        await page.render(
-                            renderContext
-                        ).promise;
-                    }
-
-                    if (
-                        activeGeneration !==
-                        renderGeneration
-                    ) {
-                        return;
-                    }
-
-                    hideStatus();
-
-                    window.requestAnimationFrame(
-                        function () {
-                            var newDocumentHeight =
-                                Math.max(
-                                    document.documentElement.scrollHeight,
-                                    document.body.scrollHeight,
-                                    1
-                                );
-
-                            window.scrollTo(
-                                0,
-                                oldScrollRatio *
-                                newDocumentHeight
-                            );
-                        }
-                    );
-
-                    sendToNative('RENDERED', {
-                        pages:
-                            pdfDocument.numPages
                     });
-                } catch (error) {
-                    console.error(
-                        'PDF render error:',
-                        error
-                    );
 
-                    showError(
-                        error && error.message
-                            ? error.message
-                            : 'نمایش PDF ناموفق بود.'
-                    );
-                } finally {
-                    if (
-                        activeGeneration ===
-                        renderGeneration
-                    ) {
-                        zoomInButton.disabled =
-                            false;
+                    for (var index = 0; index < wanted.length; index += 1) {
+                        var slot = wanted[index];
+                        if (generation !== renderGeneration || sampleRenderRequested) break;
+                        if (slot.canvas) continue;
 
-                        zoomOutButton.disabled =
-                            false;
+                        var page = await pdfDocument.getPage(slot.number);
+                        if (generation !== renderGeneration || sampleRenderRequested) {
+                            page.cleanup();
+                            break;
+                        }
+                        slot.page = page;
+                        var viewport = page.getViewport({ scale: slot.scale });
+                        var output = getOutputScale(viewport, budget);
+                        var canvas = document.createElement('canvas');
+                        var installed = false;
+                        try {
+                            canvas.width = Math.max(1, Math.floor(viewport.width * output));
+                            canvas.height = Math.max(1, Math.floor(viewport.height * output));
+                            canvas.style.width = slot.width + 'px';
+                            canvas.style.height = slot.height + 'px';
+                            var context = canvas.getContext('2d', { alpha: false });
+                            if (!context) throw new Error('Canvas در WebView در دسترس نیست.');
+                            var tx = canvas.width / viewport.width;
+                            var ty = canvas.height / viewport.height;
+                            sampleRenderTask = page.render({
+                                canvasContext: context,
+                                viewport: viewport,
+                                transform: [tx, 0, 0, ty, 0, 0]
+                            });
+                            try {
+                                await sampleRenderTask.promise;
+                            } catch (error) {
+                                if (generation !== renderGeneration || error.name === 'RenderingCancelledException') throw error;
+                                // A recoverable raster error gets one smaller retry.
+                                canvas.width = Math.max(1, Math.floor(canvas.width * 0.6));
+                                canvas.height = Math.max(1, Math.floor(canvas.height * 0.6));
+                                tx = canvas.width / viewport.width;
+                                ty = canvas.height / viewport.height;
+                                sampleRenderTask = page.render({
+                                    canvasContext: context, viewport: viewport,
+                                    transform: [tx, 0, 0, ty, 0, 0]
+                                });
+                                await sampleRenderTask.promise;
+                            }
+                            if (generation !== renderGeneration) break;
+                            slot.wrapper.appendChild(canvas);
+                            slot.canvas = canvas;
+                            installed = true;
+                        } finally {
+                            sampleRenderTask = null;
+                            if (!installed) {
+                                canvas.width = 0;
+                                canvas.height = 0;
+                                releaseSampleSlot(slot);
+                            }
+                        }
                     }
+                    // Signal readiness after a real bitmap exists, even if an
+                    // intervening scroll deferred the initial visible render.
+                    if (generation === renderGeneration && sampleReadyGeneration !== generation &&
+                        sampleFailedGeneration !== generation &&
+                        wanted.some(function (slot) { return !!slot.canvas; })) {
+                        sampleReadyGeneration = generation;
+                        hideStatus();
+                        sendToNative('RENDERED', { pages: pdfDocument.numPages });
+                    }
+                } catch (error) {
+                    if (generation === renderGeneration && error.name !== 'RenderingCancelledException') {
+                        sampleFailedGeneration = generation;
+                        console.error('PDF visible page render error:', error);
+                        showError(error.message || 'نمایش PDF ناموفق بود.');
+                    }
+                } finally {
+                    sampleRenderRunning = false;
+                    if (sampleRenderRequested && !sampleLayoutRunning) scheduleSampleRender();
                 }
+            }
+
+            function renderAllPages() {
+                if (!pdfDocument) return Promise.resolve();
+                var generation = ++renderGeneration;
+                sampleLayoutRunning = true;
+                clearTimeout(sampleRenderTimer);
+                if (sampleRenderTask) sampleRenderTask.cancel();
+                // Serialize zoom/resize layout changes and wait for an old
+                // render to release its bitmap before replacing placeholders.
+                sampleLayoutQueue = sampleLayoutQueue.catch(function () {}).then(async function () {
+                    while (sampleRenderRunning) {
+                        await new Promise(function (resolve) { setTimeout(resolve, 20); });
+                    }
+                    if (generation !== renderGeneration) return;
+                    var oldHeight = Math.max(document.documentElement.scrollHeight,
+                        document.body.scrollHeight, 1);
+                    var scrollRatio = window.scrollY / oldHeight;
+                    var availableWidth = Math.max(
+                        (document.documentElement.clientWidth || window.innerWidth || 320) - 16, 280);
+                    zoomInButton.disabled = true;
+                    zoomOutButton.disabled = true;
+                    showStatus('در حال نمایش صفحات PDF...');
+                    try {
+                        pageSlots.forEach(releaseSampleSlot);
+                        pageSlots = [];
+                        pdfContainer.innerHTML = '';
+                        var fragment = document.createDocumentFragment();
+                        for (var number = 1; number <= pdfDocument.numPages; number += 1) {
+                            var page = await pdfDocument.getPage(number);
+                            if (generation !== renderGeneration) {
+                                page.cleanup();
+                                return;
+                            }
+                            var original = page.getViewport({ scale: 1 });
+                            var scale = availableWidth / original.width * currentZoom;
+                            var viewport = page.getViewport({ scale: scale });
+                            var wrapper = document.createElement('div');
+                            wrapper.className = 'pdf-page';
+                            var width = Math.max(1, Math.floor(viewport.width));
+                            var height = Math.max(1, Math.floor(viewport.height));
+                            wrapper.style.width = width + 'px';
+                            wrapper.style.height = height + 'px';
+                            fragment.appendChild(wrapper);
+                            pageSlots.push({ number: number, wrapper: wrapper, scale: scale,
+                                width: width, height: height, page: null, canvas: null });
+                            page.cleanup();
+                        }
+                        if (generation !== renderGeneration) return;
+                        pdfContainer.appendChild(fragment);
+                        var newHeight = Math.max(document.documentElement.scrollHeight,
+                            document.body.scrollHeight, 1);
+                        window.scrollTo(0, scrollRatio * newHeight);
+                        sampleLayoutRunning = false;
+                        await renderVisibleSamplePages();
+                        if (generation !== renderGeneration) return;
+                    } catch (error) {
+                        if (generation === renderGeneration) {
+                            sampleFailedGeneration = generation;
+                            showError(error.message || 'نمایش PDF ناموفق بود.');
+                        }
+                    } finally {
+                        if (generation === renderGeneration) {
+                            sampleLayoutRunning = false;
+                            zoomInButton.disabled = false;
+                            zoomOutButton.disabled = false;
+                            scheduleSampleRender();
+                        }
+                    }
+                });
+                return sampleLayoutQueue;
+            }
+
+            window.addEventListener('scroll', scheduleSampleRender, { passive: true });
+            if (window.visualViewport) {
+                window.visualViewport.addEventListener('scroll', scheduleSampleRender);
+                window.visualViewport.addEventListener('resize', scheduleSampleRender);
             }
 
             async function openPdf(pdfBytes) {

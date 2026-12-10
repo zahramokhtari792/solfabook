@@ -369,42 +369,27 @@ const PDFReaderWebView = ({ route, downloadedPdf, downloadPdf, pdfDownloadKey })
         webViewRef.current?.injectJavaScript('highlightSelection(); true;');
     };
 
-    // Send PDF data in chunks to avoid memory crash with large files
+    // Decode each aligned Base64 chunk directly into one WebView byte buffer.
+    // Keep the existing download and offline file paths unchanged.
     const sendPdfInChunks = async (base64Data) => {
+        const view = webViewRef.current;
+        if (!view) return;
         const totalChunks = Math.ceil(base64Data.length / CHUNK_SIZE);
-
-        console.log(`Sending PDF in ${totalChunks} chunks (total size: ${(base64Data.length / 1024 / 1024).toFixed(2)}MB)`);
-
-        // Send start signal with total chunks info
-        webViewRef.current?.injectJavaScript(`
-            window.pdfChunks = [];
-            window.totalChunks = ${totalChunks};
-            window.receivedChunks = 0;
-            true;
-        `);
-
-        // Send chunks with small delays to prevent overwhelming
+        const padding = base64Data.endsWith('==') ? 2 : base64Data.endsWith('=') ? 1 : 0;
+        const byteLength = base64Data.length / 4 * 3 - padding;
+        const transferId = Date.now().toString(36) + Math.random().toString(36).slice(2);
+        view.injectJavaScript(
+            'window.beginPdfTransfer(' + JSON.stringify(transferId) + ',' +
+            byteLength + ',' + totalChunks + '); true;'
+        );
         for (let i = 0; i < totalChunks; i++) {
-            const start = i * CHUNK_SIZE;
-            const end = Math.min(start + CHUNK_SIZE, base64Data.length);
-            const chunk = base64Data.substring(start, end);
-
-            // Use setTimeout to add small delay between chunks
             await new Promise(resolve => setTimeout(resolve, 50));
-
-            // Escape the chunk for safe JavaScript injection
-            const escapedChunk = chunk.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-
-            webViewRef.current?.injectJavaScript(`
-                window.pdfChunks.push('${escapedChunk}');
-                window.receivedChunks++;
-                if (window.receivedChunks === window.totalChunks) {
-                    const fullBase64 = window.pdfChunks.join('');
-                    window.pdfChunks = null; // Free memory
-                    window.loadPDFFromBase64(fullBase64);
-                }
-                true;
-            `);
+            if (webViewRef.current !== view) return;
+            const chunk = base64Data.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
+            view.injectJavaScript(
+                'window.receivePdfTransferChunk(' + JSON.stringify(transferId) + ',' +
+                i + ',' + JSON.stringify(chunk) + '); true;'
+            );
         }
     };
 
@@ -573,6 +558,13 @@ const PDFReaderWebView = ({ route, downloadedPdf, downloadPdf, pdfDownloadKey })
         .pdf-canvas {
             display: block;
             margin: 0 auto;
+        }
+        .pdf-detail-canvas {
+            position: absolute;
+            z-index: 0;
+            margin: 0;
+            pointer-events: none;
+            user-select: none;
         }
         .highlight-toolbar {
             position: fixed;
@@ -897,6 +889,7 @@ const PDFReaderWebView = ({ route, downloadedPdf, downloadPdf, pdfDownloadKey })
         let pdfQualityTimer = null;
         let pdfQualityJob = null;
         let pdfQualityPending = false;
+        let activePdfPage = null;
         let isRendering = false; // Prevent concurrent renders
         let pendingPage = null; // Queue next page if user taps rapidly
 
@@ -1074,9 +1067,11 @@ const PDFReaderWebView = ({ route, downloadedPdf, downloadPdf, pdfDownloadKey })
             }
             
             isRendering = true;
-            cancelPdfQualityRefresh();
+            const cancelledQuality = cancelPdfQualityRefresh();
             pendingPage = null;
             currentPageNum = pageNum;
+            try {
+            await cancelledQuality;
             
             // Clear only visual highlights, keep search state
             clearSearchHighlights();
@@ -1091,6 +1086,14 @@ const PDFReaderWebView = ({ route, downloadedPdf, downloadPdf, pdfDownloadKey })
             }
             
             const page = await pdfDoc.getPage(pageNum);
+            // Release old backing stores before allocating the next page.
+            // Stored annotations remain independent of these DOM elements.
+            if (oldWrapper) {
+                oldWrapper.remove();
+                oldWrapper.querySelectorAll('canvas').forEach(releasePdfCanvas);
+            }
+            if (activePdfPage && activePdfPage !== page) activePdfPage.cleanup();
+            activePdfPage = page;
             
             // Fit-to-width (no upscale) with HiDPI rendering
             const baseViewport = page.getViewport({ scale: 1 });
@@ -1112,6 +1115,8 @@ const PDFReaderWebView = ({ route, downloadedPdf, downloadPdf, pdfDownloadKey })
             pageWrapper.className = 'page-wrapper';
             pageWrapper.dataset.page = pageNum;
             pageWrapper.dataset.pdfCssScale = String(fitScale);
+            pageWrapper.dataset.pdfCssWidth = String(viewportCss.width);
+            pageWrapper.dataset.pdfCssHeight = String(viewportCss.height);
             pageWrapper.style.width = viewportCss.width + 'px';
             pageWrapper.style.height = viewportCss.height + 'px';
 
@@ -1159,10 +1164,16 @@ const PDFReaderWebView = ({ route, downloadedPdf, downloadPdf, pdfDownloadKey })
             setupDrawingEvents(drawingCanvas, pageNum);
 
             // Render canvas
-            await page.render({
-                canvasContext: context,
-                viewport: viewportRender
-            }).promise;
+            try {
+                await page.render({ canvasContext: context, viewport: viewportRender }).promise;
+            } catch (error) {
+                // Retry a recoverable rendering error once using fewer pixels.
+                // This cannot intercept an OS-level out-of-memory process kill.
+                const fallback = page.getViewport({ scale: viewportRender.scale * 0.6 });
+                canvas.width = Math.max(1, Math.floor(fallback.width));
+                canvas.height = Math.max(1, Math.floor(fallback.height));
+                await page.render({ canvasContext: context, viewport: fallback }).promise;
+            }
 
             // Render text layer for accurate selection
             const textContent = await page.getTextContent({
@@ -1190,35 +1201,50 @@ const PDFReaderWebView = ({ route, downloadedPdf, downloadPdf, pdfDownloadKey })
                 totalPages: pdfDoc.numPages
             }));
             
-            // Release render lock
-            isRendering = false;
-            
-            // If user requested another page while rendering, render it now
-            if (pendingPage !== null && pendingPage !== pageNum) {
+            } catch (error) {
+                console.error('PDF page render failed:', error);
+                window.ReactNativeWebView.postMessage(JSON.stringify({
+                    type: 'PDF_ERROR',
+                    error: error.message || 'PDF page render failed'
+                }));
+            } finally {
+                pageLoadingEl.classList.remove('visible');
+                isRendering = false;
                 const nextPage = pendingPage;
                 pendingPage = null;
-                renderPage(nextPage);
-            } else {
-                schedulePdfQualityRefresh();
+                if (nextPage !== null && nextPage !== pageNum) renderPage(nextPage);
+                else schedulePdfQualityRefresh();
             }
         }
 
-        // Retain native pinch/pan behavior. Only replace the PDF bitmap after the
-        // gesture settles; the wrapper and all annotation layers stay untouched.
+        // Base bitmap and one bounded visible-region detail tile. The wrapper,
+        // text layer, highlights and drawing canvas are never replaced on zoom.
+        const PDF_BASE_PIXELS = 3 * 1024 * 1024;
+        const PDF_DETAIL_PIXELS = 2 * 1024 * 1024;
+        const PDF_MAX_SIDE = 4096;
+
+        function limitPdfScale(width, height, desired, budget) {
+            return Math.min(desired, Math.sqrt(budget / (width * height)),
+                PDF_MAX_SIDE / width, PDF_MAX_SIDE / height);
+        }
+
         function getPdfRenderViewport(page, cssViewport) {
-            const deviceScale = Math.max(1, window.devicePixelRatio || 1);
-            const zoom = Math.max(1, window.visualViewport?.scale || 1);
-            const maxPixels = 8 * 1024 * 1024;
-            const maxSide = 4096;
-            const width = Math.max(1, cssViewport.width);
-            const height = Math.max(1, cssViewport.height);
-            const outputScale = Math.min(
-                deviceScale * zoom,
-                Math.sqrt(maxPixels / (width * height)),
-                maxSide / width,
-                maxSide / height
-            );
-            return page.getViewport({ scale: cssViewport.scale * outputScale });
+            const scale = limitPdfScale(cssViewport.width, cssViewport.height,
+                Math.max(1, window.devicePixelRatio || 1), PDF_BASE_PIXELS);
+            return page.getViewport({ scale: cssViewport.scale * scale });
+        }
+
+        function releasePdfCanvas(canvas) {
+            canvas.width = 0;
+            canvas.height = 0;
+        }
+
+        function removePdfDetail(wrapper) {
+            const tile = wrapper?.querySelector('.pdf-detail-canvas');
+            if (tile) {
+                tile.remove();
+                releasePdfCanvas(tile);
+            }
         }
 
         function cancelPdfQualityRefresh() {
@@ -1227,12 +1253,36 @@ const PDFReaderWebView = ({ route, downloadedPdf, downloadPdf, pdfDownloadKey })
             pdfQualityPending = false;
             const job = pdfQualityJob;
             pdfQualityJob = null;
-            if (job?.task) job.task.cancel();
+            if (job?.task) {
+                job.task.cancel();
+                return job.task.promise.catch(() => {});
+            }
+            return Promise.resolve();
         }
 
         function schedulePdfQualityRefresh() {
             clearTimeout(pdfQualityTimer);
             pdfQualityTimer = setTimeout(refreshPdfQuality, 250);
+        }
+
+        // Coordinates use the unchanged CSS page space, not annotation pixels.
+        function getPdfDetailRegion(wrapper, canvas, width, height, visual) {
+            const pageRect = canvas.getBoundingClientRect();
+            const clip = wrapper.getBoundingClientRect();
+            if (!pageRect.width || !pageRect.height || !clip.width || !clip.height) return null;
+            const sx = width / pageRect.width;
+            const sy = height / pageRect.height;
+            const left = Math.max(pageRect.left, clip.left, visual.offsetLeft);
+            const top = Math.max(pageRect.top, clip.top, visual.offsetTop);
+            const right = Math.min(pageRect.right, clip.right, visual.offsetLeft + visual.width);
+            const bottom = Math.min(pageRect.bottom, clip.bottom, visual.offsetTop + visual.height);
+            if (right <= left || bottom <= top) return null;
+            const step = 32;
+            const x = Math.max(0, Math.floor((left - pageRect.left) * sx / step) * step);
+            const y = Math.max(0, Math.floor((top - pageRect.top) * sy / step) * step);
+            const x2 = Math.min(width, Math.ceil((right - pageRect.left) * sx / step) * step);
+            const y2 = Math.min(height, Math.ceil((bottom - pageRect.top) * sy / step) * step);
+            return x2 > x && y2 > y ? { x, y, width: x2 - x, height: y2 - y } : null;
         }
 
         async function refreshPdfQuality() {
@@ -1244,56 +1294,86 @@ const PDFReaderWebView = ({ route, downloadedPdf, downloadPdf, pdfDownloadKey })
             }
 
             const wrapper = container.querySelector('.page-wrapper');
-            const oldCanvas = wrapper?.querySelector('.pdf-canvas');
+            const base = wrapper?.querySelector('.pdf-canvas');
             const cssScale = Number(wrapper?.dataset.pdfCssScale);
+            const width = Number(wrapper?.dataset.pdfCssWidth);
+            const height = Number(wrapper?.dataset.pdfCssHeight);
             const pageNum = currentPageNum;
-            if (!oldCanvas || !cssScale || Number(wrapper.dataset.page) !== pageNum) return;
+            if (!base || !cssScale || !width || !height || Number(wrapper.dataset.page) !== pageNum) return;
+
+            const visual = window.visualViewport;
+            const zoom = Math.max(1, visual?.scale || 1);
+            if (!visual || zoom < 1.08) {
+                removePdfDetail(wrapper);
+                return;
+            }
+            const region = getPdfDetailRegion(wrapper, base, width, height, visual);
+            if (!region) {
+                removePdfDetail(wrapper);
+                return;
+            }
+            const desired = Math.max(1, window.devicePixelRatio || 1) * zoom;
+            const scale = limitPdfScale(region.width, region.height, desired, PDF_DETAIL_PIXELS);
+            if (scale <= base.width / width * 1.08) {
+                removePdfDetail(wrapper);
+                return;
+            }
+            const rasterWidth = Math.max(1, Math.floor(region.width * scale));
+            const rasterHeight = Math.max(1, Math.floor(region.height * scale));
+            const key = [region.x, region.y, region.width, region.height, rasterWidth, rasterHeight].join(':');
+            if (wrapper.querySelector('.pdf-detail-canvas')?.dataset.key === key) return;
 
             const job = { task: null };
             pdfQualityJob = job;
-            let nextCanvas = null;
-            let swapped = false;
+            let tile = null;
+            let attached = false;
             try {
-                const page = await pdfDoc.getPage(pageNum);
-                if (pdfQualityJob !== job || isRendering || currentPageNum !== pageNum) return;
-
-                const cssViewport = page.getViewport({ scale: cssScale });
-                const viewport = getPdfRenderViewport(page, cssViewport);
-                const width = Math.max(1, Math.floor(viewport.width));
-                const height = Math.max(1, Math.floor(viewport.height));
-                // Avoid expensive work for tiny changes in the pinch scale.
-                if (Math.abs(width - oldCanvas.width) <= Math.max(1, oldCanvas.width * 0.08) &&
-                    Math.abs(height - oldCanvas.height) <= Math.max(1, oldCanvas.height * 0.08)) return;
-
-                nextCanvas = document.createElement('canvas');
-                nextCanvas.className = oldCanvas.className;
-                nextCanvas.width = width;
-                nextCanvas.height = height;
-                nextCanvas.style.width = oldCanvas.style.width;
-                nextCanvas.style.height = oldCanvas.style.height;
-                const context = nextCanvas.getContext('2d');
+                const page = activePdfPage;
+                if (!page) return;
+                const viewport = page.getViewport({ scale: cssScale });
+                tile = document.createElement('canvas');
+                tile.className = 'pdf-detail-canvas';
+                tile.dataset.key = key;
+                tile.width = rasterWidth;
+                tile.height = rasterHeight;
+                tile.style.left = (base.offsetLeft + region.x) + 'px';
+                tile.style.top = (base.offsetTop + region.y) + 'px';
+                tile.style.width = region.width + 'px';
+                tile.style.height = region.height + 'px';
+                const context = tile.getContext('2d', { alpha: false });
                 if (!context) return;
 
-                job.task = page.render({ canvasContext: context, viewport });
+                const tx = rasterWidth / region.width;
+                const ty = rasterHeight / region.height;
+                // Render a crop directly into a small backing store, not a
+                // magnified full-page bitmap.
+                job.task = page.render({
+                    canvasContext: context,
+                    viewport,
+                    transform: [tx, 0, 0, ty, -region.x * tx, -region.y * ty]
+                });
                 await job.task.promise;
                 if (pdfQualityJob !== job || isRendering || currentPageNum !== pageNum ||
-                    wrapper.parentNode !== container || oldCanvas.parentNode !== wrapper) return;
+                    wrapper.parentNode !== container || base.parentNode !== wrapper) return;
+                if ((window.visualViewport?.scale || 1) < 1.08) {
+                    removePdfDetail(wrapper);
+                    return;
+                }
 
-                wrapper.replaceChild(nextCanvas, oldCanvas);
-                swapped = true;
-                // Release the obsolete backing store only after the new bitmap is visible.
-                oldCanvas.width = 0;
-                oldCanvas.height = 0;
+                const previous = wrapper.querySelector('.pdf-detail-canvas');
+                if (previous) {
+                    wrapper.replaceChild(tile, previous);
+                    releasePdfCanvas(previous);
+                } else {
+                    wrapper.insertBefore(tile, base.nextSibling);
+                }
+                attached = true;
             } catch (error) {
-                // A failed/cancelled enhancement must never blank the readable page.
                 if (error?.name !== 'RenderingCancelledException') {
-                    console.warn('PDF quality refresh failed:', error);
+                    console.warn('PDF detail render failed; retaining base bitmap:', error);
                 }
             } finally {
-                if (nextCanvas && !swapped) {
-                    nextCanvas.width = 0;
-                    nextCanvas.height = 0;
-                }
+                if (tile && !attached) releasePdfCanvas(tile);
                 if (pdfQualityJob === job) {
                     pdfQualityJob = null;
                     if (pdfQualityPending) {
@@ -1305,10 +1385,11 @@ const PDFReaderWebView = ({ route, downloadedPdf, downloadPdf, pdfDownloadKey })
         }
 
         window.visualViewport?.addEventListener('resize', schedulePdfQualityRefresh);
+        window.visualViewport?.addEventListener('scroll', schedulePdfQualityRefresh);
         window.addEventListener('resize', schedulePdfQualityRefresh);
+        window.addEventListener('scroll', schedulePdfQualityRefresh, true);
         window.addEventListener('touchend', schedulePdfQualityRefresh, { passive: true });
         window.addEventListener('touchcancel', schedulePdfQualityRefresh, { passive: true });
-        
 
         // Drawing functions
         function setupDrawingEvents(canvas, pageNum) {
@@ -1550,43 +1631,65 @@ const PDFReaderWebView = ({ route, downloadedPdf, downloadPdf, pdfDownloadKey })
             redrawPage(currentPageNum);
         }
 
+        let pdfTransfer = null;
+
+        function reportPdfTransferError(error) {
+            pdfTransfer = null;
+            window.ReactNativeWebView.postMessage(JSON.stringify({
+                type: 'PDF_ERROR',
+                error: error.message || 'PDF transfer failed'
+            }));
+        }
+
+        window.beginPdfTransfer = function(id, byteLength, totalChunks) {
+            try {
+                pdfTransfer = null;
+                if (!Number.isSafeInteger(byteLength) || byteLength <= 0 ||
+                    !Number.isSafeInteger(totalChunks) || totalChunks <= 0) {
+                    throw new Error('Invalid PDF transfer length');
+                }
+                pdfTransfer = {
+                    id, bytes: new Uint8Array(byteLength), totalChunks,
+                    nextIndex: 0, offset: 0
+                };
+            } catch (error) {
+                reportPdfTransferError(error);
+            }
+        };
+
+        window.receivePdfTransferChunk = function(id, index, encoded) {
+            const transfer = pdfTransfer;
+            if (!transfer || transfer.id !== id) return;
+            try {
+                if (index !== transfer.nextIndex || index >= transfer.totalChunks) {
+                    throw new Error('Invalid PDF chunk order');
+                }
+                const binary = atob(encoded);
+                if (transfer.offset + binary.length > transfer.bytes.length) {
+                    throw new Error('PDF chunk exceeds declared length');
+                }
+                for (let i = 0; i < binary.length; i++) {
+                    transfer.bytes[transfer.offset + i] = binary.charCodeAt(i);
+                }
+                transfer.offset += binary.length;
+                transfer.nextIndex += 1;
+                if (transfer.nextIndex === transfer.totalChunks) {
+                    if (transfer.offset !== transfer.bytes.length) {
+                        throw new Error('Incomplete PDF transfer');
+                    }
+                    const bytes = transfer.bytes;
+                    pdfTransfer = null;
+                    loadPDF(bytes);
+                }
+            } catch (error) {
+                reportPdfTransferError(error);
+            }
+        };
+
         // Load and render PDF - SINGLE PAGE MODE
-        async function loadPDF(pdfData) {
+        async function loadPDF(bytes) {
             try {
                 loadingEl.textContent = 'در حال بارگذاری PDF...';
-                
-                // Convert base64 to Uint8Array in chunks to reduce memory spike
-                const chunkSize = 1024 * 1024; // 1MB chunks for decoding
-                let binaryString = '';
-                
-                // Process in chunks if data is large
-                if (pdfData.length > chunkSize) {
-                    for (let i = 0; i < pdfData.length; i += chunkSize) {
-                        const chunk = pdfData.substring(i, i + chunkSize);
-                        binaryString += atob(chunk);
-                        await new Promise(r => setTimeout(r, 0));
-                    }
-                } else {
-                    binaryString = atob(pdfData);
-                }
-                
-                const len = binaryString.length;
-                const bytes = new Uint8Array(len);
-                
-                // Fill Uint8Array in chunks
-                const fillChunkSize = 1024 * 512;
-                for (let i = 0; i < len; i += fillChunkSize) {
-                    const end = Math.min(i + fillChunkSize, len);
-                    for (let j = i; j < end; j++) {
-                        bytes[j] = binaryString.charCodeAt(j);
-                    }
-                    if (i + fillChunkSize < len) {
-                        await new Promise(r => setTimeout(r, 0));
-                    }
-                }
-                
-                binaryString = null; // Free memory
-                
                 const loadingTask = pdfjsLib.getDocument({
                     data: bytes,
                     cMapUrl: 'https://unpkg.com/pdfjs-dist@3.11.174/cmaps/',
@@ -1856,11 +1959,6 @@ const PDFReaderWebView = ({ route, downloadedPdf, downloadPdf, pdfDownloadKey })
                 goToPage(currentPageNum - 1);
             }
         }
-
-        // Listen for PDF data from React Native
-        window.loadPDFFromBase64 = function(base64Data) {
-            loadPDF(base64Data);
-        };
 
         // Signal that WebView is ready to receive PDF data
         window.ReactNativeWebView.postMessage(JSON.stringify({
