@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchUser, expireRewardedSubscription } from '../slices/userSlice';
 import { queryClient } from '../lib/queryClient';
+import { readOfflineSubscription, ownsPaidFile } from '../services/offlineSubscription';
 
 /**
  * A rewarded subscription expires on the SERVER. This component also refreshes
@@ -27,11 +28,14 @@ export default function RewardedSubscriptionSync({ navigationRef }) {
             if (!live || !action.payload) return;
             if (Number(action.payload.active_subscription) !== 1) {
                 // Never keep cached premium media after the server has revoked it.
-                queryClient.removeQueries({ queryKey: ['pdf-reader-files'] });
+                // The offline provider filters expired media without deleting paid purchases.
                 queryClient.invalidateQueries({ queryKey: ['my-files'] });
                 queryClient.invalidateQueries({ queryKey: ['my-albums'] });
                 const route = navigationRef.isReady() ? navigationRef.getCurrentRoute() : null;
-                if (route && ['PDFReader', 'MusicPlayer', 'VideoPlayer', 'PictureAudio'].includes(route.name)) {
+                const license = await readOfflineSubscription();
+                const fileId = route?.params?.id ?? route?.params?.file?.id;
+                if (!live) return;
+                if (route && ['PDFReader', 'MusicPlayer', 'VideoPlayer', 'PictureAudio'].includes(route.name) && !ownsPaidFile(license, token, fileId)) {
                     navigationRef.reset({ index: 0, routes: [{ name: 'MainLayout' }] });
                 }
             }

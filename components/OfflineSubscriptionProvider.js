@@ -8,7 +8,8 @@ import Loader from './Loader';
 import { queryClient } from '../lib/queryClient';
 import {
   OFFLINE_QUERY_KEYS, isOfflineSubscriptionValid, purgeOfflineMedia,
-  readOfflineSubscription, subscribeOfflineSubscription,
+  readOfflineSubscription, subscribeOfflineSubscription, ownsPaidFile, ownsPaidMedia,
+  libraryCacheDirectory, filterOfflineQueryData, paidCachePathAllowed,
 } from '../services/offlineSubscription';
 import { cancelAllOfflineDownloadJobs } from '../services/offlineDownloadJobs';
 
@@ -24,7 +25,7 @@ export default function OfflineSubscriptionProvider({ children }) {
   const [now, setNow] = useState(Date.now());
   const [prepared, setPrepared] = useState(null);
   const valid = isOfflineSubscriptionValid(license, token, now);
-  const signature = JSON.stringify([token, license?.expiresAt, valid]);
+  const signature = JSON.stringify([token, license?.expiresAt, valid, license?.accountId, license?.paidFiles]);
 
   useEffect(() => {
     let live = true;
@@ -48,10 +49,14 @@ export default function OfflineSubscriptionProvider({ children }) {
       // An upgrade without a saved licence needs one online verification.
       // Keep existing downloads until that check, but deny offline playback.
       if (!valid && license?.token === token) {
-        await cancelAllOfflineDownloadJobs();
+        await cancelAllOfflineDownloadJobs(true);
         const predicate = query => OFFLINE_QUERY_KEYS.has(query.queryKey[0]);
         await queryClient.cancelQueries({ predicate });
-        queryClient.removeQueries({ predicate });
+        for (const query of queryClient.getQueryCache().findAll({ predicate })) {
+          const filtered = filterOfflineQueryData(query.queryKey, query.state.data, license, token, false);
+          if (filtered === undefined) queryClient.removeQueries({ queryKey: query.queryKey, exact: true });
+          else queryClient.setQueryData(query.queryKey, filtered);
+        }
         await purgeOfflineMedia();
       }
       if (live) setPrepared(signature);
@@ -80,19 +85,29 @@ export default function OfflineSubscriptionProvider({ children }) {
   }, [license]);
 
   return (
-    <OfflineSubscriptionContext.Provider value={{ ready: !token || (loaded && prepared === signature && (license?.token === token || !online)), valid }}>
+    <OfflineSubscriptionContext.Provider value={{
+      ready: !token || (loaded && prepared === signature && (license?.token === token || !online)), valid,
+      hasPaidFiles: !!token && license?.token === token && Object.keys(license?.paidFiles ?? {}).some(id => ownsPaidFile(license, token, id)),
+      ownsFile: fileId => ownsPaidFile(license, token, fileId),
+      ownsMedia: (fileId, mediaId) => ownsPaidMedia(license, token, fileId, mediaId),
+      cacheDirectory: (fileId, mediaId, type) => libraryCacheDirectory(license, token, fileId, mediaId, type),
+      canDownloadPath: path => valid || paidCachePathAllowed(license, token, path),
+      filterData: (key, data) => filterOfflineQueryData(key, data, license, token, valid),
+    }}>
       {children}
     </OfflineSubscriptionContext.Provider>
   );
 }
 
-export function withOfflineSubscription(Screen) {
+export function withOfflineSubscription(Screen, { library = false, paidContent = false } = {}) {
   return function OfflineSubscriptionScreen(props) {
-    const { ready, valid } = useContext(OfflineSubscriptionContext);
+    const { ready, valid, hasPaidFiles, ownsFile } = useContext(OfflineSubscriptionContext);
     const online = useInternetStatus();
     const { colors } = useAppTheme();
     if (!ready) return <Loader />;
-    if (!online && !valid) {
+    const fileId = props.route?.params?.id ?? props.route?.params?.file?.id;
+    const paidAccess = (library && hasPaidFiles) || (paidContent && ownsFile?.(fileId));
+    if (!online && !valid && !paidAccess) {
       return (
         <View style={{ flex: 1, backgroundColor: colors.background, justifyContent: 'center', padding: 24 }}>
           <Text style={{ color: colors.text, textAlign: 'center', fontFamily: 'VazirThin', lineHeight: 26 }}>

@@ -1,3 +1,4 @@
+import { useOfflineSubscription } from '../../components/OfflineSubscriptionProvider';
 import { FlatList, RefreshControl } from 'react-native'
 import React, { useMemo, useState, useCallback } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -22,6 +23,7 @@ const MyAlbum = () => {
 
   const [refreshing, setRefreshing] = useState(false)
   const userToken = useSelector(state => state.auth?.token)
+  const { valid, ownsFile } = useOfflineSubscription();
 
   const [modal, setModal] = useState(false)
   const [selectedFile, setSelectedFile] = useState()
@@ -106,6 +108,8 @@ const MyAlbum = () => {
         predicate: ({ queryKey }) => queryKey[0] === 'music-player-files' &&
           String(queryKey[1]) === String(selectedFile) && queryKey[3] === userToken,
       })
+      const { forgetPaidFile } = await import('../../services/offlineSubscription');
+      await forgetPaidFile(userToken, selectedFile);
       await queryClient.invalidateQueries({
         queryKey: ['my-albums', userToken],
       })
@@ -128,7 +132,7 @@ const MyAlbum = () => {
     >
 
       <FlatList
-        data={data}
+        data={isOnline || valid ? data : data.filter(item => ownsFile(item?.id))}
         showsVerticalScrollIndicator={false}
         numColumns={2}
         keyExtractor={(item, index) => String(item?.id ?? index)}

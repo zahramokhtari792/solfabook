@@ -1,3 +1,4 @@
+import { useOfflineSubscription } from '../../components/OfflineSubscriptionProvider';
 import { FlatList, RefreshControl } from 'react-native'
 import React, { useMemo, useState, useCallback } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -21,6 +22,7 @@ const MyFiles = () => {
   const queryClient = useQueryClient()
 
   const userToken = useSelector(state => state.auth?.token)
+  const { valid, ownsFile } = useOfflineSubscription();
 
   const [refreshing, setRefreshing] = useState(false)
   const [modal, setModal] = useState(false)
@@ -97,6 +99,8 @@ const MyFiles = () => {
 
       showToastOrAlert(t('File deleted successfully.'))
 
+      const { forgetPaidFile } = await import('../../services/offlineSubscription');
+      await forgetPaidFile(userToken, selectedFile);
       await queryClient.invalidateQueries({
         queryKey: ['my-files', userToken],
       })
@@ -116,7 +120,7 @@ const MyFiles = () => {
     <SafeAreaView edges={{ top: 'off', bottom: 'off' }} style={NewStyles.container}>
 
       <FlatList
-        data={data}
+        data={isOnline || valid ? data : data.filter(item => ownsFile(item?.id))}
         showsVerticalScrollIndicator={false}
         numColumns={2}
         keyExtractor={(item, index) => String(item?.id ?? index)}
