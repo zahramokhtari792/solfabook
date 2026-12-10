@@ -50,7 +50,7 @@ const BankInfo = ({ navigation }) => {
             <CustomStatusBar />
             <BackHeader title={'اطلاعات بانکی'} />
             <KeyboardAvoidingView
-                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                behavior="padding"
                 keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}
                 style={{}}
             >
