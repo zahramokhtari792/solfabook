@@ -1,3 +1,4 @@
+import { useOfflineSubscription } from '../../components/OfflineSubscriptionProvider';
 import { downloadLibraryFile } from '../../services/offlineDownloadJobs';
 import { useOfflineDownloadRevision } from '../../hooks/useOfflineDownloads';
 import {
@@ -35,6 +36,7 @@ const PictureAudio = ({ route }) => {
   const NewStyles = useNewStyles(lang)
 
   const userToken = useSelector(state => state.auth?.token)
+  const { cacheDirectory } = useOfflineSubscription();
   useSubscriptionContentView(id, userToken);
 
   const [musicIndex, setMusicIndex] = useState(0)
@@ -107,7 +109,7 @@ const PictureAudio = ({ route }) => {
 
     const trackId = item?.id ?? item?.file_gallery_id ?? index
 
-    const dir = `${FileSystem.documentDirectory}audio-cache/`
+    const dir = cacheDirectory(id, item?.id ?? item?.file_gallery_id, 'audio')
 
     const fileName = item?.file_path?.split('/').pop()
 
@@ -261,6 +263,7 @@ const PictureAudio = ({ route }) => {
 
             <AudioPlayer
               audio={audio}
+              libraryFileId={id}
               playing={playing}
               setPlaying={setPlaying}
               index={musicIndex}

@@ -53,7 +53,7 @@ const MusicPlayer = ({ route, navigation }) => {
   const [playNow, setPlayNow] = useState(false)
 
   const downloadRevision = useOfflineDownloadRevision()
-  const { valid: offlineValid } = useOfflineSubscription();
+  const { cacheDirectory, canDownloadPath } = useOfflineSubscription();
   const [downloadedTracks, setDownloadedTracks] = useState({})
   const [preferLocalMap, setPreferLocalMap] = useState({})
 
@@ -136,7 +136,7 @@ const MusicPlayer = ({ route, navigation }) => {
   const getLocalPaths = (item, index) => {
 
     const trackId = item?.id ?? item?.file_gallery_id ?? index
-    const cacheDir = `${FileSystem.documentDirectory}audio-cache/`
+    const cacheDir = cacheDirectory(file?.id, item?.id ?? item?.file_gallery_id, 'audio')
 
     const fileName = item?.file_path
       ? item.file_path.split('/').pop()
@@ -378,6 +378,7 @@ const MusicPlayer = ({ route, navigation }) => {
             ? (
               <AudioPlayer
                 audio={audio}
+                libraryFileId={file?.id}
                 setIndex={setMusicIndex}
                 index={musicIndex}
                 playing={playing}
@@ -451,7 +452,7 @@ const MusicPlayer = ({ route, navigation }) => {
                     size={20}
                     onPress={async () => {
                       if (!item?.file_path) return;
-                      if (!offlineValid) {
+                      if (!canDownloadPath(localPath)) {
                         navigation.navigate('Subscription');
                         return;
                       }

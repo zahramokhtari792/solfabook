@@ -45,7 +45,7 @@ const VideoPlayer = ({ route, navigation }) => {
 
   const [videoIndex, setVideoIndex] = useState(0)
   const downloadRevision = useOfflineDownloadRevision()
-  const { valid: offlineValid } = useOfflineSubscription();
+  const { cacheDirectory, canDownloadPath } = useOfflineSubscription();
 
   const [downloadedMap, setDownloadedMap] = useState({})
   const [localUri, setLocalUri] = useState(null)
@@ -57,7 +57,7 @@ const VideoPlayer = ({ route, navigation }) => {
   const getPaths = (item, index) => {
 
     const id = item?.id ?? index
-    const dir = `${FileSystem.documentDirectory}video-cache/`
+    const dir = cacheDirectory(file?.id, item?.id, 'video')
 
     const fileName = item?.file_path?.split('/').pop()
 
@@ -331,7 +331,7 @@ const VideoPlayer = ({ route, navigation }) => {
                   color={themeColor0.bgColor(1)}
                   size={22}
                   onPress={() => {
-                    if (offlineValid) downloadHandler(item, index);
+                    if (canDownloadPath(localPath)) downloadHandler(item, index);
                     else navigation.navigate('Subscription');
                   }}
                 />

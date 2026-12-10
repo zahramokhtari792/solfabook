@@ -1,3 +1,4 @@
+import { useOfflineSubscription } from './OfflineSubscriptionProvider';
 import { downloadLibraryFile } from '../services/offlineDownloadJobs';
 import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView, Platform } from 'react-native';
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
@@ -28,6 +29,7 @@ export default function AudioPlayer({
     initialSourceType,
     playNow,
     artworkUri,
+    libraryFileId,
 }) {
     const { i18n } = useTranslation();
     const lang = i18n.resolvedLanguage ?? i18n.language ?? 'en';
@@ -78,7 +80,8 @@ export default function AudioPlayer({
 
     const remotePath = audio?.[index]?.file_path ?? '';
     const remoteUri = remotePath ? `${dlUrl}/${remotePath}` : '';
-    const cacheDir = `${FileSystem.documentDirectory}audio-cache/`;
+    const { cacheDirectory } = useOfflineSubscription();
+    const cacheDir = cacheDirectory(libraryFileId, audio?.[index]?.id ?? audio?.[index]?.file_gallery_id, 'audio');
     const fileName = remotePath ? remotePath.split('/').pop() : null;
     const trackId = audio?.[index]?.id ?? audio?.[index]?.file_gallery_id ?? index;
     const previousTrackIdRef = useRef(trackId);

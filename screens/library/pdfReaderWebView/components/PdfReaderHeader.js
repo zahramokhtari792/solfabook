@@ -37,7 +37,7 @@ const PdfReaderHeader = ({
 
     const user = useSelector(state => state.user?.data);
     const navigation = useNavigation();
-    const { valid: offlineValid } = useOfflineSubscription();
+    const { canDownloadPath } = useOfflineSubscription();
     return (
         <View style={[styles.header, NewStyles.rowWrapper]}>
             <View style={[NewStyles.row, { flex: 1, flexWrap: 'wrap' }]}>
@@ -48,7 +48,7 @@ const PdfReaderHeader = ({
                     color={themeColor0.bgColor(1)}
                     size={24}
                     onPress={() => {
-                        if (pdfDownloadKey ? offlineValid : user?.is_offline_mode == 1) downloadPdf?.();
+                        if (pdfDownloadKey ? canDownloadPath(pdfDownloadKey) : user?.is_offline_mode == 1) downloadPdf?.();
                         else navigation.navigate('Subscription');
                     }}
                 />

@@ -1,3 +1,4 @@
+import { useOfflineSubscription } from '../../components/OfflineSubscriptionProvider';
 import { downloadLibraryFile } from '../../services/offlineDownloadJobs';
 import { useOfflineDownloadRevision } from '../../hooks/useOfflineDownloads';
 import {
@@ -42,6 +43,7 @@ const PDFReader = ({ route }) => {
 
   const id = route?.params?.id;
   const userToken = useSelector(state => state.auth?.token);
+  const { cacheDirectory } = useOfflineSubscription();
   const user = useSelector(state => state.user?.data);
   useSubscriptionContentView(id, userToken);
 
@@ -112,7 +114,7 @@ const PDFReader = ({ route }) => {
 
   const data = useMemo(() => fileData?.file_pdf || [], [fileData]);
   const audio = useMemo(() => fileData?.file_audio || [], [fileData]);
-  const pdfDownloadKey = data?.[0]?.file_path ? `${FileSystem.documentDirectory}pdf-cache/${id}_${data[0].file_path.split('/').pop()}` : null;
+  const pdfDownloadKey = data?.[0]?.file_path ? `${cacheDirectory(id, data[0].id, 'pdf')}${id}_${data[0].file_path.split('/').pop()}` : null;
 
   /* ---------------- Cookie ---------------- */
 
@@ -138,7 +140,7 @@ const PDFReader = ({ route }) => {
     (async () => {
       try {
         const fileName = data[0].file_path.split('/').pop();
-        const cacheDir = `${FileSystem.documentDirectory}pdf-cache/`;
+        const cacheDir = cacheDirectory(id, data[0].id, 'pdf');
         const localPath = `${cacheDir}${id}_${fileName}`;
         const donePath = `${localPath}.complete`;
 
@@ -155,7 +157,7 @@ const PDFReader = ({ route }) => {
     })();
 
     return () => { active = false };
-  }, [data, downloadRevision]);
+  }, [data, downloadRevision, pdfDownloadKey]);
 
   /* ---------------- Download PDF ---------------- */
 
