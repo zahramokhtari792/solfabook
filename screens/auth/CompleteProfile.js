@@ -49,9 +49,9 @@ export default function CompleteProfile() {
             await dispatch(fetchUser(token)).unwrap();
         } catch (requestError) {
             setError(
-                requestError?.response?.data?.errors?.fname?.[0] ||
-                requestError?.response?.data?.message ||
-                t('An unexpected error occurred!')
+                requestError?.response?.status === 422
+                    ? t('Please enter your real name.')
+                    : requestError?.response?.data?.message || t('An unexpected error occurred!')
             );
         } finally {
             setLoading(false);
