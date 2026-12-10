@@ -27,6 +27,7 @@ export default function RewardedAdPanel({ onRewardGranted }) {
     const [status, setStatus] = useState(null);
     const statusRequestId = useRef(0);
     const [session, setSession] = useState(null);
+    const [playbackProgress, setPlaybackProgress] = useState({ sessionId: null, value: 0 });
 
     useEffect(() => {
         if (session) pausePlayback();
@@ -155,13 +156,23 @@ export default function RewardedAdPanel({ onRewardGranted }) {
     const onVideoLoad = ({ duration }, sessionId) => {
         const view = activeSessionRef.current;
         if (view?.id !== sessionId) return;
-        if (Number.isFinite(duration) && duration > 0) view.duration = duration;
+        if (Number.isFinite(duration) && duration > 0) {
+            view.duration = duration;
+            setPlaybackProgress({ sessionId, value: 0 });
+        }
     };
 
     const sendHeartbeat = async ({ currentTime }, sessionId) => {
         const view = activeSessionRef.current;
         if (view?.id !== sessionId || view.completing || view.closed || !Number.isFinite(currentTime)) return;
         view.position = Math.max(view.position, currentTime);
+        if (view.duration > 0) {
+            const nextProgress = Math.min(1, Math.max(0, view.position / view.duration));
+            setPlaybackProgress(previous => ({
+                sessionId,
+                value: previous.sessionId === sessionId ? Math.max(previous.value, nextProgress) : nextProgress,
+            }));
+        }
         try {
             await view.progress.report(view.position);
         } catch (error) {
@@ -230,6 +241,13 @@ export default function RewardedAdPanel({ onRewardGranted }) {
         }
     };
 
+    const finishVideo = sessionId => {
+        const view = activeSessionRef.current;
+        if (view?.id !== sessionId || view.closed || view.completing) return;
+        setPlaybackProgress({ sessionId, value: 1 });
+        complete(sessionId);
+    };
+
     const handleVideoError = sessionId => {
         const view = activeSessionRef.current;
         if (view?.id !== sessionId || view.completing) return;
@@ -248,6 +266,7 @@ export default function RewardedAdPanel({ onRewardGranted }) {
     const sequenceTotal = Math.max(1, Number(session?.required_ads) || requiredAds);
     const currentAd = Math.min(sequenceTotal, Math.max(1, Number(session?.sequence_index) || 1));
     const completedAds = Math.max(0, currentAd - 1);
+    const currentVideoProgress = playbackProgress.sessionId === session?.id ? playbackProgress.value : 0;
     const sequenceLabel = t("Video {{current}} of {{total}}", { current: currentAd, total: sequenceTotal });
     const heading = requiredAds === 1
         ? t("Free subscription by watching a video")
@@ -293,7 +312,7 @@ export default function RewardedAdPanel({ onRewardGranted }) {
                             style={styles.sequenceProgress}
                             accessibilityRole="progressbar"
                             accessibilityLabel={sequenceLabel}
-                            accessibilityValue={{ min: 0, max: sequenceTotal, now: completedAds }}
+                            accessibilityValue={{ min: 0, max: 100, now: Math.round(((completedAds + currentVideoProgress) / sequenceTotal) * 100) }}
                         >
                             <View style={styles.sequenceCounter} accessibilityElementsHidden>
                                 <Text style={[styles.sequenceCurrent, { color: colors.primary, fontFamily }]}>{String(currentAd).padStart(2, '0')}</Text>
@@ -307,11 +326,21 @@ export default function RewardedAdPanel({ onRewardGranted }) {
                                         style={[
                                             styles.sequenceSegment,
                                             {
-                                                backgroundColor: index < currentAd ? colors.primary : colors.border,
-                                                opacity: index === currentAd - 1 && completedAds < sequenceTotal ? 0.55 : 1,
+                                                backgroundColor: colors.border,
+                                                flexDirection: isRTL ? 'row-reverse' : 'row',
                                             },
                                         ]}
-                                    />
+                                    >
+                                        <View
+                                            style={[
+                                                styles.sequenceSegmentFill,
+                                                {
+                                                    width: `${(index < currentAd - 1 ? 1 : index === currentAd - 1 ? currentVideoProgress : 0) * 100}%`,
+                                                    backgroundColor: colors.primary,
+                                                },
+                                            ]}
+                                        />
+                                    </View>
                                 ))}
                             </View>
                         </View>
@@ -324,10 +353,10 @@ export default function RewardedAdPanel({ onRewardGranted }) {
                             paused={false}
                             repeat={false}
                             resizeMode="contain"
-                            progressUpdateInterval={1000}
+                            progressUpdateInterval={250}
                             onLoad={event => onVideoLoad(event, session.id)}
                             onProgress={event => sendHeartbeat(event, session.id)}
-                            onEnd={() => complete(session.id)}
+                            onEnd={() => finishVideo(session.id)}
                             onError={() => handleVideoError(session.id)}
                         />
                         <Text style={[styles.videoHint, { fontFamily }]}>{videoHint}</Text>
@@ -358,7 +387,8 @@ const styles = StyleSheet.create({
     sequenceSlash: { fontSize: 15 },
     sequenceTotal: { fontSize: 14, fontVariant: ['tabular-nums'] },
     sequenceTrack: { height: 3, gap: 4 },
-    sequenceSegment: { flex: 1, height: 3, borderRadius: 2 },
+    sequenceSegment: { flex: 1, height: 3, borderRadius: 2, overflow: 'hidden' },
+    sequenceSegmentFill: { height: '100%', borderRadius: 2 },
     video: { flex: 1, width: '100%' },
     videoHint: { color: '#fff', fontFamily: 'VazirBold', textAlign: 'center', fontSize: 13, padding: 10 },
     close: { alignSelf: 'center', borderRadius: 8, backgroundColor: '#333', padding: 12 },
