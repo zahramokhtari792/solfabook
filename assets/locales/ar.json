@@ -545,5 +545,7 @@
     "Enter your email address to register or sign in with a one-time code.": "أدخل بريدك الإلكتروني للتسجيل أو تسجيل الدخول باستخدام رمز لمرة واحدة.",
     "&": "و",
     "Submit": "إرسال",
-    "Didn't you receive a verification code?": "ألم يصلك رمز التحقق؟"
+    "Didn't you receive a verification code?": "ألم يصلك رمز التحقق؟",
+    "First Name": "الاسم الأول",
+    "Enter your first and last name to continue using SolfaBook.": "أدخل اسمك الأول واسم عائلتك لمتابعة استخدام سولفابوك."
 }
