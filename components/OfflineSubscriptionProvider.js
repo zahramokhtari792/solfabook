@@ -105,9 +105,10 @@ export function withOfflineSubscription(Screen, { library = false, paidContent =
     const { ready, valid, hasPaidFiles, ownsFile } = useContext(OfflineSubscriptionContext);
     const online = useInternetStatus();
     const { colors } = useAppTheme();
-    if (!ready) return <Loader />;
     const fileId = props.route?.params?.id ?? props.route?.params?.file?.id;
     const paidAccess = (library && hasPaidFiles) || (paidContent && ownsFile?.(fileId));
+    // Expiring the subscription must not unmount an independently owned reader.
+    if (!ready && !paidAccess) return <Loader />;
     if (!online && !valid && !paidAccess) {
       return (
         <View style={{ flex: 1, backgroundColor: colors.background, justifyContent: 'center', padding: 24 }}>

@@ -1,3 +1,5 @@
+import OfflineDownloadControl from '../../components/OfflineDownloadControl';
+import { useNavigation } from '@react-navigation/native';
 import { useInternetStatus } from '../../hooks/useInternetStatus';
 import { useOfflineSubscription } from '../../components/OfflineSubscriptionProvider';
 import { downloadLibraryFile } from '../../services/offlineDownloadJobs';
@@ -37,7 +39,8 @@ const PictureAudio = ({ route }) => {
   const NewStyles = useNewStyles(lang)
 
   const userToken = useSelector(state => state.auth?.token)
-  const { cacheDirectory, filterData } = useOfflineSubscription();
+  const { cacheDirectory, filterData, canDownloadPath } = useOfflineSubscription();
+  const navigation = useNavigation();
   const isOnline = useInternetStatus();
   useSubscriptionContentView(id, userToken);
 
@@ -105,6 +108,32 @@ const PictureAudio = ({ route }) => {
   const accessibleData = useMemo(() => isOnline === false ? filterData(['picture-audio', id, userToken], data) : data, [isOnline, data, filterData]);
   const imageData = useMemo(() => accessibleData?.image ?? [], [accessibleData])
   const audio = useMemo(() => accessibleData?.audio ?? [], [accessibleData])
+  const image = imageData[0];
+  const imageDownloadKey = image?.file_path
+    ? cacheDirectory(id, image.id, 'image') + image.id + '_' + image.file_path.split('/').pop()
+    : null;
+  const [localImageUri, setLocalImageUri] = useState(null);
+
+  useEffect(() => {
+    let live = true;
+    setLocalImageUri(null);
+    if (imageDownloadKey) {
+      Promise.all([FileSystem.getInfoAsync(imageDownloadKey), FileSystem.getInfoAsync(imageDownloadKey + '.complete')])
+        .then(([info, marker]) => {
+          if (live && info.exists && info.size > 0 && marker.exists) setLocalImageUri(info.uri);
+        }).catch(() => {});
+    }
+    return () => { live = false; };
+  }, [imageDownloadKey, downloadRevision]);
+
+  const downloadImage = async () => {
+    if (!imageDownloadKey || !canDownloadPath(imageDownloadKey)) return;
+    try {
+      const result = await downloadLibraryFile(encodeURI(dlUrl + '/' + image.file_path), imageDownloadKey,
+        { markerPath: imageDownloadKey + '.complete' });
+      setLocalImageUri(result.uri);
+    } catch {}
+  };
   useEffect(() => {
     if (musicIndex >= audio.length) { setPlaying(false); setMusicIndex(0); }
   }, [audio.length, musicIndex]);
@@ -229,6 +258,8 @@ const PictureAudio = ({ route }) => {
     try {
       await downloadLibraryFile(encodeURI(`${dlUrl}/${item.file_path}`), localPath, { markerPath: donePath });
       setDownloadedTracks(prev => ({ ...prev, [trackId]: true }));
+      // A picture-and-audio purchase should also retain its companion image.
+      if (imageDownloadKey && !localImageUri) await downloadImage();
     } catch {}
   }
 
@@ -278,7 +309,7 @@ const PictureAudio = ({ route }) => {
               downloadedTracks={downloadedTracks}
               initialLocalUri={initialLocalUri}
               initialSourceType={initialSourceType}
-              artworkUri={imageData?.[0]?.file_path ? `${dlUrl}/${imageData[0].file_path}` : undefined}
+              artworkUri={localImageUri || (image?.file_path ? `${dlUrl}/${image.file_path}` : undefined)}
             />
 
           ) : (
@@ -291,11 +322,21 @@ const PictureAudio = ({ route }) => {
 
       )}
 
+      {imageDownloadKey && (!audio.length || (Object.keys(downloadedTracks).length > 0 && !localImageUri)) && (
+        <OfflineDownloadControl
+          style={{ alignSelf: 'flex-end', marginHorizontal: 15, padding: 5 }}
+          downloadKey={imageDownloadKey}
+          downloaded={!!localImageUri}
+          color={themeColor0.bgColor(1)}
+          onPress={() => canDownloadPath(imageDownloadKey) ? downloadImage() : navigation.navigate('Subscription')}
+        />
+      )}
+
       <View style={{ flex: 1 }}>
 
         <Image
           style={{ height: '100%', width: '100%', resizeMode: 'contain' }}
-          source={{ uri: `${dlUrl}/${imageData?.[0]?.file_path}` }}
+          source={{ uri: localImageUri || (dlUrl + '/' + image?.file_path) }}
         />
 
       </View>
