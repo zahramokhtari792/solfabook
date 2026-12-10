@@ -6,6 +6,7 @@ import axios from 'axios';
 import { dlUrl, imageUri, mainUri, uri } from '../../services/URL';
 import { formatBytes, formatPrice, handleError, showToastOrAlert } from '../../helpers/Common';
 import Loader from '../../components/Loader';
+import RichDescription from '../../components/RichDescription';
 import { useFocusEffect } from '@react-navigation/native';
 import { themeColor0, themeColor1, themeColor10, themeColor11, themeColor12, themeColor3, themeColor4, themeColor6, themeColor7 } from '../../theme/Color';
 import ShareIcon from './../../assets/svg/ShareIcon';
@@ -620,7 +621,7 @@ const FileDetail = ({ route, navigation }) => {
                             <View style={{ alignItems: langIsRTL(lang) ? 'flex-end' : 'flex-start' }}>
                                 <Text style={[styles.sectiontitle, { color: colors.text, textAlign: langIsRTL(lang) ? 'right' : 'left', marginVertical: 10, fontFamily: langIsRTL(lang) ? 'VazirBold' : 'VazirThin' }]}>{t("About the book")}</Text>
                                 <View style={{ borderWidth: StyleSheet.hairlineWidth, borderColor: themeColor0.bgColor(1), backgroundColor: colors.surface, width: '100%', padding: 10, borderRadius: 8 }}>
-                                    <Text style={NewStyles.text10} numberOfLines={3}>{data?.des ? data?.des : data?.description}</Text>
+                                    <RichDescription value={data?.des ? data?.des : data?.description} style={NewStyles.text10} numberOfLines={3} lang={lang} />
                                     <TouchableOpacity style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }} onPress={() => {
                                         navigation.navigate('FullDescription', { des: data?.des, description: data?.description, categoryName: data?.category?.title })
                                     }}>
