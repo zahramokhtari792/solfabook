@@ -22,6 +22,31 @@ export const getPodcastCategories = async ({ signal } = {}) => {
     return Array.isArray(categories) ? categories : [];
 };
 
+export const getAllPodcasts = async ({
+    nextUrl = null,
+    signal,
+    perPage = 20,
+} = {}) => {
+    const response = await axios.get(
+        nextUrl ?? `${RADIO_API_URL}/podcasts`,
+        {
+            signal,
+            params: nextUrl ? undefined : { per_page: perPage },
+            headers: {
+                Accept: 'application/json',
+            },
+            timeout: 20000,
+        },
+    );
+
+    return {
+        podcasts: Array.isArray(response?.data?.data)
+            ? response.data.data
+            : [],
+        nextUrl: response?.data?.links?.next ?? null,
+    };
+};
+
 export const getPodcastsByCategory = async ({
     categoryId,
     nextUrl = null,
