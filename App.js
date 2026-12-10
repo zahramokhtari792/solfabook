@@ -25,6 +25,7 @@ import Account from './screens/account/Account';
 import BackHeader from './components/BackHeader';
 import { LoginProvider } from './context/LoginProvider';
 import LoginModal from './screens/auth/LoginModal';
+import ProfileCompletionGate from './components/ProfileCompletionGate';
 import Profile from './screens/account/Profile';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import Transactions from './screens/account/Transactions';
@@ -206,6 +207,7 @@ export default function App() {
                     <VersionCheckProvider>
                       <LoginProvider>
                         <SearchProvider>
+                          <ProfileCompletionGate>
                           <Stack.Navigator>
                             <Stack.Screen name='Landing' component={Landing} options={{ headerShown: false, gestureEnabled: false }} />
                             <Stack.Screen name='MainLayout' component={MainLayout} options={{ headerShown: false, gestureEnabled: false, headerShadowVisible: false }} />
@@ -275,6 +277,7 @@ export default function App() {
                           </Stack.Navigator>
                           <LoginModal />
                           <SearchModal />
+                          </ProfileCompletionGate>
                         </SearchProvider>
                       </LoginProvider>
                       <VersionCheckModal />

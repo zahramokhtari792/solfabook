@@ -556,5 +556,8 @@
     "Video {{current}} of {{total}}": "Video {{current}} of {{total}}",
     "Video {{current}} of {{total}} completed. The next video is starting.": "Video {{current}} of {{total}} completed. The next video is starting.",
     "The ad sequence stopped. Start again and watch all videos to activate your free subscription.": "The ad sequence stopped. Start again and watch all videos to activate your free subscription.",
-    "Results in podcasts": "Podcasts"
+    "Results in podcasts": "Podcasts",
+    "Complete your profile": "Complete your profile",
+    "Enter your name to continue using SolfaBook.": "Enter your name to continue using SolfaBook.",
+    "Please enter your real name.": "Please enter your real name."
 }

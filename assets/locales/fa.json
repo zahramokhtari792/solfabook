@@ -615,5 +615,8 @@
     "Video {{current}} of {{total}}": "ویدئوی {{current}} از {{total}}",
     "Video {{current}} of {{total}} completed. The next video is starting.": "ویدئوی {{current}} از {{total}} با موفقیت تماشا شد. ویدئوی بعدی پخش می‌شود.",
     "The ad sequence stopped. Start again and watch all videos to activate your free subscription.": "تماشای تبلیغ‌ها متوقف شد. برای دریافت اشتراک رایگان، فرایند را دوباره شروع کنید و همه ویدئوها را ببینید.",
-    "Results in podcasts": "نتایج در پادکست‌ها"
+    "Results in podcasts": "نتایج در پادکست‌ها",
+    "Complete your profile": "تکمیل اطلاعات کاربری",
+    "Enter your name to continue using SolfaBook.": "برای ادامه استفاده از سل‌فابوک، نام خود را وارد کنید.",
+    "Please enter your real name.": "لطفاً نام واقعی خود را وارد کنید."
 }

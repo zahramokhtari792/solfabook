@@ -532,5 +532,8 @@
     "Video {{current}} of {{total}}": "الفيديو {{current}} من {{total}}",
     "Video {{current}} of {{total}} completed. The next video is starting.": "اكتملت مشاهدة الفيديو {{current}} من {{total}}. سيبدأ الفيديو التالي.",
     "The ad sequence stopped. Start again and watch all videos to activate your free subscription.": "توقفت سلسلة الإعلانات. ابدأ من جديد وشاهد جميع الفيديوهات لتفعيل اشتراكك المجاني.",
-    "Results in podcasts": "نتائج في البودكاست"
+    "Results in podcasts": "نتائج في البودكاست",
+    "Complete your profile": "أكمل ملفك الشخصي",
+    "Enter your name to continue using SolfaBook.": "أدخل اسمك لمتابعة استخدام سولفابوك.",
+    "Please enter your real name.": "يرجى إدخال اسمك الحقيقي."
 }

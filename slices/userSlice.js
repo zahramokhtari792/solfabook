@@ -24,6 +24,7 @@ const userSlice = createSlice({
     extraReducers: builder => {
         builder.addCase(fetchUser.pending, state => {
             state.loading = true
+            state.error = ''
         })
         builder.addCase(fetchUser.fulfilled, (state, action) => {
             state.loading = false
