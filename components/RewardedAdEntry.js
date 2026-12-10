@@ -48,7 +48,7 @@ export default function RewardedAdEntry({ compact = false }) {
     return (
         <Pressable
             accessibilityRole="button"
-            accessibilityLabel="تماشای ویدئوی تبلیغاتی و فعال‌سازی اشتراک رایگان"
+            accessibilityLabel={requiredAds === 1 ? "تماشای ویدئوی تبلیغاتی و فعال‌سازی اشتراک رایگان" : `تماشای ${requiredAds} ویدئوی تبلیغاتی و فعال‌سازی اشتراک رایگان`}
             onPress={() => navigation.navigate('Subscription')}
             style={[styles.container, compact && styles.compact, {
                 backgroundColor: colors.optionSurface || colors.surface,
