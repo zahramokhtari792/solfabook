@@ -18,7 +18,7 @@ import PodcastItem from '../../components/radio/PodcastItem';
 import { getAllPodcasts } from '../../services/radioApi';
 import Loader from '../../components/Loader';
 
-const PodCategory = ({ navigation }) => {
+const AllPodcasts = ({ navigation }) => {
     const { t, i18n } = useTranslation();
     const lang = i18n.resolvedLanguage ?? i18n.language ?? 'fa';
     const NewStyles = useNewStyles(lang);
@@ -77,7 +77,7 @@ const PodCategory = ({ navigation }) => {
                 || requestError?.name === 'CanceledError';
 
             if (!cancelled && mountedRef.current) {
-                setError(requestError?.response?.data?.message || requestError?.message || t('Could not load podcasts.'));
+                setError(requestError?.response?.data?.message || requestError?.message || 'دریافت پادکست‌ها با خطا مواجه شد.');
             }
         } finally {
             if (mountedRef.current) {
@@ -177,7 +177,7 @@ const PodCategory = ({ navigation }) => {
     );
 };
 
-export default PodCategory;
+export default AllPodcasts;
 
 const makeStyles = colors => StyleSheet.create({
     listContent: {
