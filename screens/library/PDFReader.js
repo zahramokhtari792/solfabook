@@ -3,7 +3,6 @@ import { useOfflineDownloadRevision } from '../../hooks/useOfflineDownloads';
 import {
   ActivityIndicator,
   Platform,
-  SafeAreaView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -28,6 +27,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { useQuery } from '@tanstack/react-query'
 import LibraryFileLoadError from '../../components/LibraryFileLoadError';
 import { useSubscriptionContentView } from '../../services/useSubscriptionContentView';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const PDFReader = ({ route }) => {
 
@@ -63,11 +63,11 @@ const PDFReader = ({ route }) => {
 
   /* ---------------- Orientation ---------------- */
   useEffect(() => {
-    ScreenOrientation.unlockAsync().catch(() => {});
+    ScreenOrientation.unlockAsync().catch(() => { });
     return () => {
       ScreenOrientation.lockAsync(
         ScreenOrientation.OrientationLock.PORTRAIT_UP
-      ).catch(() => {});
+      ).catch(() => { });
     };
   }, []);
 
@@ -151,7 +151,7 @@ const PDFReader = ({ route }) => {
           setDownloadedPdf(Boolean(info.exists && done.exists));
           setLocalPdfUri(info.exists && done.exists ? info.uri : null);
         }
-      } catch (e) {}
+      } catch (e) { }
     })();
 
     return () => { active = false };
@@ -166,7 +166,7 @@ const PDFReader = ({ route }) => {
       setDownloadedPdf(true);
       setLocalPdfUri(result.uri);
       // Do not reload the open reader or interrupt its current page after saving.
-    } catch {}
+    } catch { }
   };
 
   /* ---------------- Loader ---------------- */
@@ -182,7 +182,7 @@ const PDFReader = ({ route }) => {
   }
 
   return (
-    <SafeAreaView style={NewStyles.container}>
+    <SafeAreaView edges={{ top: 'off', bottom: 'additive' }} style={NewStyles.container}>
 
       {audio?.length > 0 && (
         <View>
