@@ -92,7 +92,7 @@ export default function OfflineSubscriptionProvider({ children }) {
       ownsFile: fileId => ownsPaidFile(license, token, fileId),
       ownsMedia: (fileId, mediaId) => ownsPaidMedia(license, token, fileId, mediaId),
       cacheDirectory: (fileId, mediaId, type) => libraryCacheDirectory(license, token, fileId, mediaId, type),
-      canDownloadPath: path => valid || paidCachePathAllowed(license, token, path),
+      canDownloadPath: path => !!path && (paidCachePathAllowed(license, token, path) || valid),
       filterData,
     }}>
       {children}

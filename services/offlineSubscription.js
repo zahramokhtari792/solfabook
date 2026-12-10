@@ -126,11 +126,15 @@ async function migrateLegacyPaidMedia(license, previous, media) {
       if (needsMarker && !(await FileSystem.getInfoAsync(old + '.complete')).exists) continue;
       await FileSystem.makeDirectoryAsync(directory, { intermediates: true });
       const existing = await FileSystem.getInfoAsync(dest);
-      if (!existing.exists || !(existing.size > 0)) {
+      if (!existing.exists || existing.size !== info.size) {
         await FileSystem.deleteAsync(dest, { idempotent: true });
-        await FileSystem.copyAsync({ from: old, to: dest });
+        if (needsMarker) await FileSystem.writeAsStringAsync(dest + '.complete', 'ok');
+        // Same-volume rename avoids doubling the storage of a large PDF/video.
+        await FileSystem.moveAsync({ from: old, to: dest });
+      } else if (needsMarker) {
+        await FileSystem.writeAsStringAsync(dest + '.complete', 'ok');
       }
-      if (needsMarker) await FileSystem.writeAsStringAsync(dest + '.complete', 'ok');
+      if (needsMarker) await FileSystem.deleteAsync(old + '.complete', { idempotent: true });
     } catch (error) {
       // A missing/unreadable old file can be downloaded again under paid access.
       console.warn('Paid media cache migration failed', item.id, error?.message);
@@ -149,8 +153,12 @@ export function saveOfflineSubscription(user, token) {
   };
   if (!Number.isFinite(license.expiresAt)) license.expiresAt = null;
   const operation = writes.catch(() => {}).then(async () => {
-    const previous = JSON.parse(await AsyncStorage.getItem(STORAGE_KEY) || 'null');
+    let previous = null;
+    try { previous = JSON.parse(await AsyncStorage.getItem(STORAGE_KEY) || 'null'); } catch {}
+    // Ignore stale responses after a logout/account switch.
+    if (await AsyncStorage.getItem('userToken') !== token) return previous;
     await migrateLegacyPaidMedia(license, previous, user?.paid_offline_media);
+    if (await AsyncStorage.getItem('userToken') !== token) return previous;
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(license));
     listeners.forEach(listener => listener(license));
     return license;

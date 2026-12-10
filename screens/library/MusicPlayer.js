@@ -133,6 +133,9 @@ const MusicPlayer = ({ route, navigation }) => {
   const accessibleData = useMemo(() => isOnline === false ? filterData(['music-player-files', file?.id, isAlbum ? 'album-tracks-v2' : 'file-audio', userToken], data) : data, [isOnline, data, filterData]);
   const audio = useMemo(() => accessibleData?.audio || [], [accessibleData])
   const galleries = useMemo(() => accessibleData?.galleries || [], [accessibleData])
+  useEffect(() => {
+    if (musicIndex >= audio.length) { setPlaying(false); setMusicIndex(0); }
+  }, [audio.length, musicIndex]);
 
   const getLocalPaths = (item, index) => {
 
@@ -336,8 +339,8 @@ const MusicPlayer = ({ route, navigation }) => {
   if (isLoading && !data) {
     return <Loader />
   }
-  if (isError && !data) {
-    return <LibraryFileLoadError error={error} onRetry={refetch} />
+  if ((isError && !data) || (data && !audio.some(item => item?.file_path))) {
+    return <LibraryFileLoadError error={error || new Error('فایل صوتی آفلاین در دسترس نیست.')} onRetry={refetch} />
   }
 
   const coverPath =

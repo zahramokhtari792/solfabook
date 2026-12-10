@@ -105,6 +105,9 @@ const PictureAudio = ({ route }) => {
   const accessibleData = useMemo(() => isOnline === false ? filterData(['picture-audio', id, userToken], data) : data, [isOnline, data, filterData]);
   const imageData = useMemo(() => accessibleData?.image ?? [], [accessibleData])
   const audio = useMemo(() => accessibleData?.audio ?? [], [accessibleData])
+  useEffect(() => {
+    if (musicIndex >= audio.length) { setPlaying(false); setMusicIndex(0); }
+  }, [audio.length, musicIndex]);
 
   /* ---------------- Local file helpers ---------------- */
 
@@ -232,8 +235,8 @@ const PictureAudio = ({ route }) => {
   if (isLoading && !data) {
     return <Loader />
   }
-  if (isError && !data) {
-    return <LibraryFileLoadError error={error} onRetry={refetch} />
+  if ((isError && !data) || (data && !audio.length && !imageData.length)) {
+    return <LibraryFileLoadError error={error || new Error('محتوای آفلاین در دسترس نیست.')} onRetry={refetch} />
   }
 
   /* ---------------- UI ---------------- */

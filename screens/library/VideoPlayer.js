@@ -127,6 +127,7 @@ const VideoPlayer = ({ route, navigation }) => {
 
   const accessibleData = useMemo(() => isOnline === false ? filterData(['video-player', file?.id, token], data) : data, [isOnline, data, filterData]);
   const videos = useMemo(() => accessibleData || [], [accessibleData])
+  useEffect(() => { if (videoIndex >= videos.length) setVideoIndex(0); }, [videos.length, videoIndex]);
 
   /* ---------------- Scan downloaded videos ---------------- */
 
@@ -263,8 +264,8 @@ const VideoPlayer = ({ route, navigation }) => {
   if (isLoading && !data) {
     return <Loader />
   }
-  if (isError && !data) {
-    return <LibraryFileLoadError error={error} onRetry={refetch} />
+  if ((isError && !data) || (data && !videos.some(item => item?.file_path))) {
+    return <LibraryFileLoadError error={error || new Error('فایل ویدئویی آفلاین در دسترس نیست.')} onRetry={refetch} />
   }
 
   /* ---------------- UI ---------------- */

@@ -58,7 +58,6 @@ export async function cancelAllOfflineDownloadJobs(subscriptionOnly = false) {
     const active = [...jobs.values()].filter(job => !subscriptionOnly || !job.paid);
     active.forEach(job => { job.canceled = true; });
     await Promise.all(active.map(job => Promise.resolve().then(() => job.cancel?.()).catch(() => {})));
-    await Promise.allSettled(active.map(job => job.promise));
 }
 
 subscribeOfflineMediaPurge(() => {

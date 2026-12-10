@@ -182,8 +182,8 @@ const PDFReader = ({ route }) => {
 
   /* ---------------- Render ---------------- */
 
-  if (isError && !fileData) {
-    return <LibraryFileLoadError error={error} onRetry={refetch} />;
+  if ((isError && !fileData) || (fileData && !data.some(item => item?.file_path))) {
+    return <LibraryFileLoadError error={error || new Error('فایل آفلاین در دسترس نیست.')} onRetry={refetch} />;
   }
 
   return (
