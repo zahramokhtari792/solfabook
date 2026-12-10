@@ -67,11 +67,11 @@ const Home = () => {
 
   if (loader) { return (<Loader />) }
   return (
-    <SafeAreaView edges={{top:'off', bottom:'off'}} style={NewStyles.container}>
+    <SafeAreaView edges={{ top: 'off', bottom: 'off' }} style={NewStyles.container}>
       <CustomStatusBar />
       <FlatList
         data={data}
-         showsVerticalScrollIndicator={false}
+        showsVerticalScrollIndicator={false}
         keyExtractor={item => item?.id?.toString()}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => {
           setRefreshing(true);
