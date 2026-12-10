@@ -264,7 +264,7 @@ export default function LoginModal() {
             statusBarTranslucent
         >
             <KeyboardAvoidingView
-                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                behavior="padding"
                 keyboardVerticalOffset={0}
                 style={styles.keyboardContainer}
             >
@@ -548,7 +548,7 @@ export default function LoginModal() {
                                                 setLoading(true);
                                                 passwordVerification();
                                             } else {
-                                                showToastOrAlert('رمز عبور خود را وارد کنید.');
+                                                showToastOrAlert(t('Please enter your password.'));
                                             }
                                         }}
                                         customStyle={styles.primaryButton}
