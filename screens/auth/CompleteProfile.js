@@ -16,14 +16,14 @@ import { uri } from '../../services/URL';
 import { fetchUser } from '../../slices/userSlice';
 import { useNewStyles, langIsRTL } from '../../styles/NewStyles';
 import { useAppTheme } from '../../context/ThemeProvider';
-import CustomStatusBar from '../../components/CustomStatusBar';
+import { StatusBar } from 'expo-status-bar';
 import Button from '../../components/Button';
 
 export default function CompleteProfile() {
     const { t, i18n } = useTranslation();
     const lang = i18n.resolvedLanguage ?? i18n.language ?? 'fa';
     const NewStyles = useNewStyles(lang);
-    const { colors } = useAppTheme();
+    const { colors, isDark } = useAppTheme();
     const dispatch = useDispatch();
     const token = useSelector(state => state.auth?.token);
     const [name, setName] = useState('');
@@ -60,7 +60,7 @@ export default function CompleteProfile() {
 
     return (
         <SafeAreaView edges={{ top: 'maximum', bottom: 'maximum' }} style={[NewStyles.container, { backgroundColor: colors.background }]}>
-            <CustomStatusBar />
+            <StatusBar style={isDark ? 'light' : 'dark'} />
             <KeyboardAvoidingView
                 style={{ flex: 1 }}
                 behavior={Platform.OS === 'ios' ? 'padding' : undefined}
