@@ -1,10 +1,12 @@
-import { saveOfflineSubscription } from '../services/offlineSubscription';
+import { saveOfflineSubscription, readOfflineSubscription } from '../services/offlineSubscription';
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import axios from 'axios';
 import { uri } from '../services/URL';
 
 export const fetchUser = createAsyncThunk('user/fetchUser', async (token, { getState }) => {
+    const previous = await readOfflineSubscription();
     const response = await axios.get(`${uri}/fetchUser`, {
+        params: previous?.token === token && previous.paidFiles === undefined ? { offline_upgrade: 1 } : undefined,
         headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
     });
     if (getState().auth?.token !== token) return undefined;

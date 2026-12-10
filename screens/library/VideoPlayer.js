@@ -1,3 +1,4 @@
+import { useInternetStatus } from '../../hooks/useInternetStatus';
 import { useOfflineSubscription } from '../../components/OfflineSubscriptionProvider';
 import { downloadLibraryFile } from '../../services/offlineDownloadJobs';
 import { useOfflineDownloadRevision } from '../../hooks/useOfflineDownloads';
@@ -45,7 +46,8 @@ const VideoPlayer = ({ route, navigation }) => {
 
   const [videoIndex, setVideoIndex] = useState(0)
   const downloadRevision = useOfflineDownloadRevision()
-  const { cacheDirectory, canDownloadPath } = useOfflineSubscription();
+  const { cacheDirectory, canDownloadPath, filterData } = useOfflineSubscription();
+  const isOnline = useInternetStatus();
 
   const [downloadedMap, setDownloadedMap] = useState({})
   const [localUri, setLocalUri] = useState(null)
@@ -118,12 +120,13 @@ const VideoPlayer = ({ route, navigation }) => {
     networkMode: 'offlineFirst',
     retry: false,
 
-    refetchOnMount: false,
+    refetchOnMount: isOnline ? 'always' : false,
     refetchOnWindowFocus: false
 
   })
 
-  const videos = useMemo(() => data || [], [data])
+  const accessibleData = useMemo(() => isOnline === false ? filterData(['video-player', file?.id, token], data) : data, [isOnline, data, filterData]);
+  const videos = useMemo(() => accessibleData || [], [accessibleData])
 
   /* ---------------- Scan downloaded videos ---------------- */
 
@@ -260,7 +263,7 @@ const VideoPlayer = ({ route, navigation }) => {
   if (isLoading && !data) {
     return <Loader />
   }
-  if (isError) {
+  if (isError && !data) {
     return <LibraryFileLoadError error={error} onRetry={refetch} />
   }
 

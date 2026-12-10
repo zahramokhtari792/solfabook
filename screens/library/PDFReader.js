@@ -1,3 +1,4 @@
+import { useInternetStatus } from '../../hooks/useInternetStatus';
 import { useOfflineSubscription } from '../../components/OfflineSubscriptionProvider';
 import { downloadLibraryFile } from '../../services/offlineDownloadJobs';
 import { useOfflineDownloadRevision } from '../../hooks/useOfflineDownloads';
@@ -43,7 +44,8 @@ const PDFReader = ({ route }) => {
 
   const id = route?.params?.id;
   const userToken = useSelector(state => state.auth?.token);
-  const { cacheDirectory } = useOfflineSubscription();
+  const { cacheDirectory, filterData } = useOfflineSubscription();
+  const isOnline = useInternetStatus();
   const user = useSelector(state => state.user?.data);
   useSubscriptionContentView(id, userToken);
 
@@ -108,12 +110,13 @@ const PDFReader = ({ route }) => {
     networkMode: 'offlineFirst',
     retry: false,
 
-    refetchOnMount: false,
+    refetchOnMount: isOnline ? 'always' : false,
     refetchOnWindowFocus: false,
   });
 
-  const data = useMemo(() => fileData?.file_pdf || [], [fileData]);
-  const audio = useMemo(() => fileData?.file_audio || [], [fileData]);
+  const accessibleData = useMemo(() => isOnline === false ? filterData(['pdf-reader-files', id, userToken], fileData) : fileData, [isOnline, fileData, filterData]);
+  const data = useMemo(() => accessibleData?.file_pdf || [], [accessibleData]);
+  const audio = useMemo(() => accessibleData?.file_audio || [], [accessibleData]);
   const pdfDownloadKey = data?.[0]?.file_path ? `${cacheDirectory(id, data[0].id, 'pdf')}${id}_${data[0].file_path.split('/').pop()}` : null;
 
   /* ---------------- Cookie ---------------- */
@@ -179,7 +182,7 @@ const PDFReader = ({ route }) => {
 
   /* ---------------- Render ---------------- */
 
-  if (isError) {
+  if (isError && !fileData) {
     return <LibraryFileLoadError error={error} onRetry={refetch} />;
   }
 

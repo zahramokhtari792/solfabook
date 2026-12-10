@@ -47,7 +47,9 @@ export function libraryCacheDirectory(license, token, fileId, mediaId, type) {
 export function paidCachePathAllowed(license, token, path) {
   if (!isPaidCachePath(path)) return false;
   const parts = path.slice((FileSystem.documentDirectory + 'paid-media/').length).split('/');
-  return parts.length >= 5 && parts[0] === String(license?.accountId)
+  return parts.length === 5 && parts[0] === String(license?.accountId)
+    && ['audio', 'video', 'pdf', 'image'].includes(parts[3])
+    && !!parts[4] && !['.', '..'].includes(parts[4])
     && /^\d+$/.test(parts[1]) && /^\d+$/.test(parts[2])
     && ownsPaidMedia(license, token, parts[1], parts[2]);
 }
@@ -101,17 +103,54 @@ export function subscribeOfflineMediaPurge(listener) {
   return () => purgeListeners.delete(listener);
 }
 
+// Move only completed, server-confirmed paid files from the original cache.
+// Never copy a different account's downloads, partial files, or PDF annotations.
+async function migrateLegacyPaidMedia(license, previous, media) {
+  if (!FileSystem.documentDirectory || previous?.token !== license.token
+      || previous.paidFiles !== undefined || !Array.isArray(media)) return;
+  for (const item of media) {
+    if (!ownsPaidMedia(license, license.token, item.file_id, item.id)) continue;
+    const type = ['pdf', 'video', 'image'].includes(item.type) ? item.type : 'audio';
+    const name = String(item.file_path ?? '').split('/').pop();
+    if (!name || name === '.' || name === '..') continue;
+    const prefix = type === 'pdf' ? item.file_id : item.id;
+    const fileName = prefix + '_' + name;
+    const old = FileSystem.documentDirectory + type + '-cache/' + fileName;
+    const directory = libraryCacheDirectory(license, license.token, item.file_id, item.id, type);
+    const dest = directory + fileName;
+    if (dest === old) continue;
+    try {
+      const info = await FileSystem.getInfoAsync(old);
+      if (!info.exists || !(info.size > 0)) continue;
+      const needsMarker = type !== 'video';
+      if (needsMarker && !(await FileSystem.getInfoAsync(old + '.complete')).exists) continue;
+      await FileSystem.makeDirectoryAsync(directory, { intermediates: true });
+      const existing = await FileSystem.getInfoAsync(dest);
+      if (!existing.exists || !(existing.size > 0)) {
+        await FileSystem.deleteAsync(dest, { idempotent: true });
+        await FileSystem.copyAsync({ from: old, to: dest });
+      }
+      if (needsMarker) await FileSystem.writeAsStringAsync(dest + '.complete', 'ok');
+    } catch (error) {
+      // A missing/unreadable old file can be downloaded again under paid access.
+      console.warn('Paid media cache migration failed', item.id, error?.message);
+    }
+  }
+}
+
 // Persist the server's absolute purchase expiry, never "days since download".
 export function saveOfflineSubscription(user, token) {
   const license = {
     token,
     accountId: user?.id ?? null,
-    paidFiles: user?.paid_offline_files && typeof user.paid_offline_files === 'object' ? user.paid_offline_files : {},
+    paidFiles: user?.paid_offline_files && typeof user.paid_offline_files === 'object' ? user.paid_offline_files : undefined,
     expiresAt: Number(user?.is_offline_mode) === 1 && user?.offline_access_expires_at
       ? Date.parse(user.offline_access_expires_at) : null,
   };
   if (!Number.isFinite(license.expiresAt)) license.expiresAt = null;
   const operation = writes.catch(() => {}).then(async () => {
+    const previous = JSON.parse(await AsyncStorage.getItem(STORAGE_KEY) || 'null');
+    await migrateLegacyPaidMedia(license, previous, user?.paid_offline_media);
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(license));
     listeners.forEach(listener => listener(license));
     return license;

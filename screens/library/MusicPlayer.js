@@ -53,7 +53,7 @@ const MusicPlayer = ({ route, navigation }) => {
   const [playNow, setPlayNow] = useState(false)
 
   const downloadRevision = useOfflineDownloadRevision()
-  const { cacheDirectory, canDownloadPath } = useOfflineSubscription();
+  const { cacheDirectory, canDownloadPath, filterData } = useOfflineSubscription();
   const [downloadedTracks, setDownloadedTracks] = useState({})
   const [preferLocalMap, setPreferLocalMap] = useState({})
 
@@ -126,12 +126,13 @@ const MusicPlayer = ({ route, navigation }) => {
     networkMode: 'offlineFirst',
     retry: false,
 
-    refetchOnMount: isAlbum && isOnline ? 'always' : false,
+    refetchOnMount: isOnline ? 'always' : false,
     refetchOnWindowFocus: false,
   })
 
-  const audio = useMemo(() => data?.audio || [], [data])
-  const galleries = useMemo(() => data?.galleries || [], [data])
+  const accessibleData = useMemo(() => isOnline === false ? filterData(['music-player-files', file?.id, isAlbum ? 'album-tracks-v2' : 'file-audio', userToken], data) : data, [isOnline, data, filterData]);
+  const audio = useMemo(() => accessibleData?.audio || [], [accessibleData])
+  const galleries = useMemo(() => accessibleData?.galleries || [], [accessibleData])
 
   const getLocalPaths = (item, index) => {
 
@@ -335,7 +336,7 @@ const MusicPlayer = ({ route, navigation }) => {
   if (isLoading && !data) {
     return <Loader />
   }
-  if (isError) {
+  if (isError && !data) {
     return <LibraryFileLoadError error={error} onRetry={refetch} />
   }
 

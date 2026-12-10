@@ -1,3 +1,4 @@
+import { useInternetStatus } from '../../hooks/useInternetStatus';
 import { useOfflineSubscription } from '../../components/OfflineSubscriptionProvider';
 import { downloadLibraryFile } from '../../services/offlineDownloadJobs';
 import { useOfflineDownloadRevision } from '../../hooks/useOfflineDownloads';
@@ -36,7 +37,8 @@ const PictureAudio = ({ route }) => {
   const NewStyles = useNewStyles(lang)
 
   const userToken = useSelector(state => state.auth?.token)
-  const { cacheDirectory } = useOfflineSubscription();
+  const { cacheDirectory, filterData } = useOfflineSubscription();
+  const isOnline = useInternetStatus();
   useSubscriptionContentView(id, userToken);
 
   const [musicIndex, setMusicIndex] = useState(0)
@@ -95,13 +97,14 @@ const PictureAudio = ({ route }) => {
     networkMode: 'offlineFirst',
     retry: false,
 
-    refetchOnMount: false,
+    refetchOnMount: isOnline ? 'always' : false,
     refetchOnWindowFocus: false
 
   })
 
-  const imageData = useMemo(() => data?.image ?? [], [data])
-  const audio = useMemo(() => data?.audio ?? [], [data])
+  const accessibleData = useMemo(() => isOnline === false ? filterData(['picture-audio', id, userToken], data) : data, [isOnline, data, filterData]);
+  const imageData = useMemo(() => accessibleData?.image ?? [], [accessibleData])
+  const audio = useMemo(() => accessibleData?.audio ?? [], [accessibleData])
 
   /* ---------------- Local file helpers ---------------- */
 
@@ -229,7 +232,7 @@ const PictureAudio = ({ route }) => {
   if (isLoading && !data) {
     return <Loader />
   }
-  if (isError) {
+  if (isError && !data) {
     return <LibraryFileLoadError error={error} onRetry={refetch} />
   }
 

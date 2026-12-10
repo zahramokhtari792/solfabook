@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { AppState, Text, View } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchUser } from '../slices/userSlice';
@@ -48,7 +48,7 @@ export default function OfflineSubscriptionProvider({ children }) {
     const prepare = async () => {
       // An upgrade without a saved licence needs one online verification.
       // Keep existing downloads until that check, but deny offline playback.
-      if (!valid && license?.token === token) {
+      if (!valid && license?.token === token && license.paidFiles !== undefined) {
         await cancelAllOfflineDownloadJobs(true);
         const predicate = query => OFFLINE_QUERY_KEYS.has(query.queryKey[0]);
         await queryClient.cancelQueries({ predicate });
@@ -84,6 +84,7 @@ export default function OfflineSubscriptionProvider({ children }) {
     return () => { clearTimeout(timeout); listener.remove(); };
   }, [license]);
 
+  const filterData = useCallback((key, data) => filterOfflineQueryData(key, data, license, token, valid), [license, token, valid]);
   return (
     <OfflineSubscriptionContext.Provider value={{
       ready: !token || (loaded && prepared === signature && (license?.token === token || !online)), valid,
@@ -92,7 +93,7 @@ export default function OfflineSubscriptionProvider({ children }) {
       ownsMedia: (fileId, mediaId) => ownsPaidMedia(license, token, fileId, mediaId),
       cacheDirectory: (fileId, mediaId, type) => libraryCacheDirectory(license, token, fileId, mediaId, type),
       canDownloadPath: path => valid || paidCachePathAllowed(license, token, path),
-      filterData: (key, data) => filterOfflineQueryData(key, data, license, token, valid),
+      filterData,
     }}>
       {children}
     </OfflineSubscriptionContext.Provider>
