@@ -124,7 +124,7 @@ export default function RewardedAdPanel({ onRewardGranted }) {
         const sub = AppState.addEventListener('change', next => {
             const view = activeSessionRef.current;
             if (next !== 'active' && view && !view.completing) {
-                setMessage("The advertisement stopped. Watch the video again from the beginning to activate your free subscription.");
+                setMessage(t("The ad sequence stopped. Start again and watch all videos to activate your free subscription."));
                 endSession(view);
             }
         });
