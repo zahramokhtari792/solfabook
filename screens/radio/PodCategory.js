@@ -1,22 +1,21 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
     ActivityIndicator,
     FlatList,
     RefreshControl,
     StyleSheet,
     Text,
-    TextInput,
     TouchableOpacity,
     View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useFocusEffect } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../context/ThemeProvider';
-import { useNewStyles, langIsRTL } from '../../styles/NewStyles';
-import PodCategoryItem from '../../components/radio/PodCategoryItem';
+import { useNewStyles } from '../../styles/NewStyles';
 import PodcastItem from '../../components/radio/PodcastItem';
-import { getPodcastCategories, searchPodcasts } from '../../services/radioApi';
+import { getAllPodcasts } from '../../services/radioApi';
 import Loader from '../../components/Loader';
 
 const PodCategory = ({ navigation }) => {
@@ -24,169 +23,94 @@ const PodCategory = ({ navigation }) => {
     const lang = i18n.resolvedLanguage ?? i18n.language ?? 'fa';
     const NewStyles = useNewStyles(lang);
     const { colors } = useAppTheme();
-    const style = useMemo(() => makeLocalStyles(colors), [colors]);
+    const styles = makeStyles(colors);
 
     const mountedRef = useRef(false);
-    const categoryControllerRef = useRef(null);
-    const searchControllerRef = useRef(null);
+    const requestControllerRef = useRef(null);
+    const appendControllerRef = useRef(null);
+    const nextUrlRef = useRef(null);
     const loadingMoreRef = useRef(false);
 
-    const [categories, setCategories] = useState([]);
-    const [searchResults, setSearchResults] = useState([]);
-    const [searchText, setSearchText] = useState('');
-    const [submittedSearch, setSubmittedSearch] = useState('');
-    const [searchNextUrl, setSearchNextUrl] = useState(null);
+    const [podcasts, setPodcasts] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [searching, setSearching] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
     const [loadingMore, setLoadingMore] = useState(false);
     const [error, setError] = useState('');
 
-    const isSearchMode = submittedSearch.length > 0;
-
-    const fetchCategories = useCallback(async ({ refresh = false } = {}) => {
-        categoryControllerRef.current?.abort();
-        categoryControllerRef.current = new AbortController();
-
-        if (refresh) setRefreshing(true);
-        else setLoading(true);
+    const loadPodcasts = useCallback(async ({ refresh = false, append = false } = {}) => {
+        if (append) {
+            if (loadingMoreRef.current || !nextUrlRef.current) return;
+            loadingMoreRef.current = true;
+            appendControllerRef.current?.abort();
+            appendControllerRef.current = new AbortController();
+            setLoadingMore(true);
+        } else {
+            requestControllerRef.current?.abort();
+            appendControllerRef.current?.abort();
+            requestControllerRef.current = new AbortController();
+            if (refresh) setRefreshing(true);
+            else setLoading(true);
+        }
 
         setError('');
 
         try {
-            const result = await getPodcastCategories({
-                signal: categoryControllerRef.current.signal,
+            const result = await getAllPodcasts({
+                nextUrl: append ? nextUrlRef.current : null,
+                signal: append
+                    ? appendControllerRef.current.signal
+                    : requestControllerRef.current.signal,
             });
 
-            if (mountedRef.current) setCategories(result);
-        } catch (requestError) {
-            console.log("requestError", requestError);
+            if (!mountedRef.current) return;
 
-            if (requestError?.code !== 'ERR_CANCELED' && requestError?.name !== 'CanceledError' && mountedRef.current) {
-                setError(requestError?.response?.data?.message || requestError?.message || 'دریافت دسته‌بندی‌ها با خطا مواجه شد.');
+            setPodcasts(current => {
+                if (!append) return result.podcasts;
+
+                const byId = new Map(current.map(item => [String(item.id), item]));
+                result.podcasts.forEach(item => byId.set(String(item.id), item));
+                return Array.from(byId.values());
+            });
+            nextUrlRef.current = result.nextUrl;
+        } catch (requestError) {
+            const cancelled = requestError?.code === 'ERR_CANCELED'
+                || requestError?.name === 'CanceledError';
+
+            if (!cancelled && mountedRef.current) {
+                setError(requestError?.response?.data?.message || requestError?.message || t('Could not load podcasts.'));
             }
         } finally {
             if (mountedRef.current) {
                 setLoading(false);
                 setRefreshing(false);
-            }
-        }
-    }, []);
-
-    const fetchSearchResults = useCallback(async ({ query, nextUrl = null, append = false, refresh = false }) => {
-        const normalizedQuery = String(query ?? '').trim();
-        if (!normalizedQuery) return;
-
-        if (append) {
-            if (loadingMoreRef.current || !nextUrl) return;
-            loadingMoreRef.current = true;
-            setLoadingMore(true);
-        } else {
-            searchControllerRef.current?.abort();
-            searchControllerRef.current = new AbortController();
-            if (refresh) setRefreshing(true);
-            else setSearching(true);
-        }
-
-        setError('');
-
-        try {
-            const result = await searchPodcasts({
-                search: normalizedQuery,
-                nextUrl,
-                signal: append ? undefined : searchControllerRef.current.signal,
-            });
-
-            if (!mountedRef.current) return;
-
-            setSearchResults(current => {
-                if (!append) return result.podcasts;
-                const byId = new Map(current.map(item => [String(item.id), item]));
-                result.podcasts.forEach(item => byId.set(String(item.id), item));
-                return Array.from(byId.values());
-            });
-            setSearchNextUrl(result.nextUrl);
-        } catch (requestError) {
-            if (requestError?.code !== 'ERR_CANCELED' && requestError?.name !== 'CanceledError' && mountedRef.current) {
-                setError(requestError?.response?.data?.message || requestError?.message || 'جست‌وجوی پادکست‌ها با خطا مواجه شد.');
-            }
-        } finally {
-            if (mountedRef.current) {
-                setSearching(false);
-                setRefreshing(false);
                 setLoadingMore(false);
             }
-            loadingMoreRef.current = false;
+            if (append) loadingMoreRef.current = false;
         }
-    }, []);
+    }, [t]);
 
-    useEffect(() => {
+    useFocusEffect(useCallback(() => {
         mountedRef.current = true;
-        fetchCategories();
+        loadPodcasts();
 
         return () => {
             mountedRef.current = false;
-            categoryControllerRef.current?.abort();
-            searchControllerRef.current?.abort();
+            requestControllerRef.current?.abort();
+            appendControllerRef.current?.abort();
+            loadingMoreRef.current = false;
         };
-    }, [fetchCategories]);
-
-    const submitSearch = useCallback(() => {
-        const query = searchText.trim();
-
-        if (!query) {
-            searchControllerRef.current?.abort();
-            setSubmittedSearch('');
-            setSearchResults([]);
-            setSearchNextUrl(null);
-            setError('');
-            return;
-        }
-
-        setSubmittedSearch(query);
-        setSearchResults([]);
-        setSearchNextUrl(null);
-        fetchSearchResults({ query });
-    }, [fetchSearchResults, searchText]);
-
-    const clearSearch = useCallback(() => {
-        searchControllerRef.current?.abort();
-        setSearchText('');
-        setSubmittedSearch('');
-        setSearchResults([]);
-        setSearchNextUrl(null);
-        setSearching(false);
-        setLoadingMore(false);
-        setError('');
-    }, []);
+    }, [loadPodcasts]));
 
     const refresh = useCallback(() => {
-        if (isSearchMode) {
-            setSearchNextUrl(null);
-            fetchSearchResults({ query: submittedSearch, refresh: true });
-        } else {
-            fetchCategories({ refresh: true });
-        }
-    }, [fetchCategories, fetchSearchResults, isSearchMode, submittedSearch]);
+        nextUrlRef.current = null;
+        loadPodcasts({ refresh: true });
+    }, [loadPodcasts]);
 
     const loadMore = useCallback(() => {
-        if (isSearchMode && searchNextUrl && !loadingMoreRef.current) {
-            fetchSearchResults({
-                query: submittedSearch,
-                nextUrl: searchNextUrl,
-                append: true,
-            });
+        if (nextUrlRef.current && !loadingMoreRef.current) {
+            loadPodcasts({ append: true });
         }
-    }, [fetchSearchResults, isSearchMode, searchNextUrl, submittedSearch]);
-
-    const openCategory = useCallback(category => {
-        navigation.navigate('Podcasts', {
-            categoryId: category?.id,
-            categoryTitle: category?.title,
-            image_url: category?.image_url,
-            podcasts_count: category?.podcasts_count,
-        });
-    }, [navigation]);
+    }, [loadPodcasts]);
 
     const openPodcast = useCallback(podcast => {
         navigation.navigate('PodcastDetails', {
@@ -197,99 +121,53 @@ const PodCategory = ({ navigation }) => {
     }, [navigation]);
 
     const renderItem = useCallback(({ item }) => (
-        isSearchMode
-            ? <PodcastItem podcast={item} onPress={openPodcast} />
-            : <PodCategoryItem category={item} onPress={openCategory} />
-    ), [isSearchMode, openCategory, openPodcast]);
-
-    const listData = isSearchMode ? searchResults : categories;
-
-    const renderHeader = useCallback(() => (
-        <View style={[style.searchBox, NewStyles.row, NewStyles.border10]}>
-            <TextInput
-                value={searchText}
-                onChangeText={value => {
-                    setSearchText(value);
-                    if (!value) clearSearch();
-                }}
-                onSubmitEditing={submitSearch}
-                returnKeyType="search"
-                placeholder={t('Search')}
-                placeholderTextColor={colors.textMuted}
-                selectionColor={colors.primary}
-                textAlign={langIsRTL(lang) ? 'right' : 'left'}
-                style={[style.searchInput, NewStyles.text10]}
-                accessibilityLabel={t('Search')}
-            />
-            {searchText.length > 0 ? (
-                <TouchableOpacity onPress={clearSearch} style={style.clearButton}>
-                    <Ionicons name="close-circle" size={19} color={colors.textMuted} />
-                </TouchableOpacity>
-            ) : null}
-            <TouchableOpacity
-                onPress={submitSearch}
-                disabled={searching}
-                activeOpacity={0.82}
-                style={[style.searchButton, NewStyles.center, NewStyles.border8]}
-            >
-                {searching ? (
-                    <ActivityIndicator size="small" color={colors.onPrimary} />
-                ) : (
-                    <Ionicons name="search" size={19} color={colors.onPrimary} />
-                )}
-            </TouchableOpacity>
-        </View>
-    ), [NewStyles, clearSearch, colors, lang, searchText, searching, style, submitSearch, t]);
+        <PodcastItem podcast={item} onPress={openPodcast} />
+    ), [openPodcast]);
 
     const renderFooter = useCallback(() => loadingMore ? (
-        <View style={style.footer}>
+        <View style={styles.footer}>
             <ActivityIndicator size="small" color={colors.primary} />
         </View>
-    ) : null, [colors.primary, loadingMore, style.footer]);
+    ) : null, [colors.primary, loadingMore, styles.footer]);
 
-    if (loading) return <Loader />;
+    if (loading && podcasts.length === 0) return <Loader />;
 
     return (
         <SafeAreaView style={NewStyles.container} edges={{ top: 'off', bottom: 'additive' }}>
             <FlatList
-                data={listData}
+                data={podcasts}
                 renderItem={renderItem}
-                numColumns={2}
                 keyExtractor={item => String(item?.id)}
-                // ListHeaderComponent={renderHeader}
+                ItemSeparatorComponent={() => <View style={styles.itemDivider} />}
                 ListFooterComponent={renderFooter}
                 ListEmptyComponent={(
-                    <View style={style.emptyState}>
+                    <View style={styles.emptyState}>
                         {error ? (
-                            <Text style={[NewStyles.text3, style.emptyText]}>{error}</Text>
-                        ) : searching ? null : (
+                            <Text style={[NewStyles.text3, styles.emptyText]}>{error}</Text>
+                        ) : (
                             <>
-                                <Ionicons name={isSearchMode ? 'search-outline' : 'headset-outline'} size={34} color={colors.textMuted} />
-                                <Text style={[NewStyles.text3, style.emptyText]}>
-                                    {isSearchMode ? t('No results found') : t('No podcasts available')}
-                                </Text>
+                                <Ionicons name="headset-outline" size={34} color={colors.textMuted} />
+                                <Text style={[NewStyles.text3, styles.emptyText]}>{t('No podcasts available')}</Text>
                             </>
                         )}
                         {error ? (
-                            <TouchableOpacity onPress={refresh} style={style.retryButton}>
+                            <TouchableOpacity onPress={refresh} style={styles.retryButton}>
                                 <Text style={[NewStyles.text4, { color: colors.onPrimary }]}>{t('Retry')}</Text>
                             </TouchableOpacity>
                         ) : null}
                     </View>
                 )}
-                contentContainerStyle={style.listContent}
-                columnWrapperStyle={{ gap: 10 }}
+                contentContainerStyle={styles.listContent}
                 showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-                refreshControl={
+                refreshControl={(
                     <RefreshControl
                         refreshing={refreshing}
                         onRefresh={refresh}
                         tintColor={colors.primary}
                         colors={[colors.primary]}
                     />
-                }
-                onEndReached={isSearchMode ? loadMore : undefined}
+                )}
+                onEndReached={loadMore}
                 onEndReachedThreshold={0.4}
                 initialNumToRender={10}
                 maxToRenderPerBatch={10}
@@ -301,40 +179,17 @@ const PodCategory = ({ navigation }) => {
 
 export default PodCategory;
 
-const makeLocalStyles = colors => StyleSheet.create({
-    searchBox: {
-        minHeight: 52,
-        padding: 6,
-        paddingLeft: 12,
-        marginBottom: 8,
-        gap: 8,
-        backgroundColor: colors.surface,
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: colors.border,
-    },
-    searchInput: {
-        flex: 1,
-        minWidth: 0,
-        minHeight: 40,
-        paddingHorizontal: 8,
-        fontSize: 14,
-    },
-    clearButton: {
-        width: 30,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    searchButton: {
-        width: 40,
-        height: 40,
-        backgroundColor: colors.primary,
-    },
+const makeStyles = colors => StyleSheet.create({
     listContent: {
-        paddingTop: 12,
+        paddingHorizontal: 16,
+        paddingTop: 8,
         paddingBottom: 110,
-        gap: 10,
-        alignItems: "center",
-
+        flexGrow: 1,
+    },
+    itemDivider: {
+        height: StyleSheet.hairlineWidth,
+        backgroundColor: colors.border,
+        marginLeft: 100,
     },
     footer: {
         height: 56,
