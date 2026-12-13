@@ -51,7 +51,7 @@ Copy `.env.example` to `.env` and set:
 
 Do not change `OTA_BASE_URL`, `OTA_CHANNEL` or `OTA_RUNTIME_VERSION` without updating the matching native app configuration. `.env` is ignored by Git.
 
-The token must be allowed to use `Fileman::upload_files` and the read-only `Fileman::get_file_content` operation. The uploader validates HTTP status, UAPI status and every per-file upload result. TLS certificate verification remains enabled; the implementation never uses `curl -k`.
+The token must be allowed to use `Fileman::upload_files` and the read-only `Fileman::get_file_information` and `Fileman::get_file_content` operations. The uploader resolves the home-relative upload directory to its absolute path before reading `current.json`, because `get_file_content` expects an absolute directory path. The uploader validates HTTP status, UAPI status and every per-file upload result. TLS certificate verification remains enabled; the implementation never uses `curl -k`.
 
 ## 4. Deploy the PHP endpoint once
 
