@@ -175,7 +175,7 @@ async function uploadFilesToDirectory(env, remoteDirectory, files, overwrite = 0
     if (!/^[A-Za-z0-9._-]+$/.test(filename) || filename === '.' || filename === '..') {
       throw new Error(`Unsafe remote filename: ${filename}`);
     }
-    config.push(`form = ${curlConfigQuote(`file-${index}=@${absolutePath};filename=${filename}`)}`);
+    config.push(`form = ${curlConfigQuote(`file-${index + 1}=@${absolutePath};filename=${filename}`)}`);
   });
 
   const body = runCurlConfig(config.join('\n') + '\n', `UAPI upload to ${remoteDirectory}`);
