@@ -101,7 +101,7 @@ It creates:
 - `dist/ota-export/`: raw Expo export for Android and iOS, including `metadata.json`.
 - `dist/ota-upload/`: immutable release bundles/assets, signed Android/iOS manifests, `manifest.php`, `.htaccess` and `current.json`.
 
-After checking the generated package and configuring cPanel credentials in `.env`, publish the prepared release through the full workflow:
+Preparation requires the four OTA values in `.env` (`OTA_BASE_URL`, `OTA_CHANNEL`, `OTA_RUNTIME_VERSION`, `OTA_PRIVATE_KEY_PATH`) and the existing matching public certificate. cPanel credentials are not used by this preparation-only command. After checking the generated package and configuring cPanel credentials in `.env`, publish the prepared release through the full workflow:
 
 ```bash
 npm run ota:publish

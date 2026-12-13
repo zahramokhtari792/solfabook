@@ -9,7 +9,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
 async function loadEnv() {
   const text = await fs.readFile(path.join(ROOT, '.env'), 'utf8').catch((error) => {
-    if (error.code === 'ENOENT') throw new Error('Copy .env.example to .env and configure cPanel credentials first.');
+    if (error.code === 'ENOENT') throw new Error('Copy .env.example to .env and configure the OTA settings first.');
     throw error;
   });
   for (const raw of text.split(/\r?\n/)) {
