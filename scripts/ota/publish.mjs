@@ -88,7 +88,7 @@ async function main() {
   }
 
   const exportDir = path.join(ROOT, 'dist', 'ota-export');
-  const stage = path.join(ROOT, 'dist', 'ota-publish');
+  const stage = path.join(ROOT, 'dist', 'ota-upload');
   await fs.rm(exportDir, { recursive: true, force: true });
   await fs.rm(stage, { recursive: true, force: true });
   await fs.mkdir(exportDir, { recursive: true });
@@ -140,6 +140,14 @@ async function main() {
   await fs.writeFile(path.join(stage, 'current.json'), `${JSON.stringify(pointer, null, 2)}\n`, 'utf8');
   await fs.copyFile(path.join(ROOT, 'ota-hosting', 'manifest.php'), path.join(stage, 'manifest.php'));
   await fs.copyFile(path.join(ROOT, 'ota-hosting', '.htaccess'), path.join(stage, '.htaccess'));
+  if (process.argv.includes('--prepare-only')) {
+    console.log('OTA export and upload package prepared successfully.');
+    console.log(`Expo export: ${path.relative(ROOT, exportDir)}`);
+    console.log(`Upload package: ${path.relative(ROOT, stage)}`);
+    console.log('No files were uploaded to cPanel.');
+    return;
+  }
+
   const result = await uploadAndVerifyRelease({ env: process.env, projectRoot: ROOT, stagingDir: stage, baseUrl, pointer, certificatePem: certPem });
   console.log(`OTA release ${releaseId} published and verified for ${result.summaries.map((x) => x.platform).join(', ')}.`);
 }

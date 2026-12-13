@@ -88,15 +88,28 @@ The new native binary embeds:
 
 Install and test the new release binary on real Android and iOS devices. Expo Go and a Metro development session do not validate production OTA behavior.
 
-## 6. Publish later JavaScript and asset updates
+## 6. Prepare and publish JavaScript and asset updates
 
-After the OTA-enabled native binary is installed, compatible JavaScript/TypeScript, UI, navigation, translations, business-logic and bundled-asset changes use one command:
+The preparation command creates both local output folders without uploading anything:
+
+```bash
+npm run ota:prepare
+```
+
+It creates:
+
+- `dist/ota-export/`: raw Expo export for Android and iOS, including `metadata.json`.
+- `dist/ota-upload/`: immutable release bundles/assets, signed Android/iOS manifests, `manifest.php`, `.htaccess` and `current.json`.
+
+After checking the generated package and configuring cPanel credentials in `.env`, publish the prepared release through the full workflow:
 
 ```bash
 npm run ota:publish
 ```
 
-The command:
+The publishing command repeats the preparation from a clean output directory and then uploads and verifies the release.
+
+The full publishing command:
 
 1. validates the app config, runtime, certificate and private key;
 2. runs `npx expo export --platform all`;
