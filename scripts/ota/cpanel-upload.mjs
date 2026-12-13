@@ -124,8 +124,15 @@ async function callUapiGet(env, endpoint, params) {
 }
 
 export async function readRemotePointer(env, remoteDir) {
+  const directoryInfo = await callUapiGet(env, 'Fileman/get_file_information', { path: remoteDir });
+  const absoluteDirectory = directoryInfo?.data?.fullpath;
+  if (Number(directoryInfo?.status) !== 1 || typeof absoluteDirectory !== 'string' || !absoluteDirectory.startsWith('/')) {
+    const errors = Array.isArray(directoryInfo?.errors) ? directoryInfo.errors.join('; ') : '';
+    throw new Error(`Unable to resolve the absolute OTA directory through cPanel UAPI${errors ? `: ${errors}` : ''}. Check Fileman::get_file_information permissions.`);
+  }
+
   const result = await callUapiGet(env, 'Fileman/get_file_content', {
-    dir: remoteDir,
+    dir: absoluteDirectory,
     file: 'current.json',
     to_charset: 'utf-8',
   });
@@ -150,12 +157,12 @@ async function uploadFilesToDirectory(env, remoteDirectory, files, overwrite = 0
   if (files.length === 0) return;
   const base = getApiBase(env);
   const url = new URL(`${base}/Fileman/upload_files`);
+  url.searchParams.set('overwrite', String(overwrite));
+  url.searchParams.set('permissions', '0644');
 
   const config = [
     ...cpanelConfig(env, url.toString(), 'POST').trimEnd().split('\n'),
     `form = ${curlConfigQuote(`dir=${remoteDirectory}`)}`,
-    `form = ${curlConfigQuote(`overwrite=${overwrite}`)}`,
-    `form = ${curlConfigQuote('permissions=0644')}`,
   ];
 
   files.forEach((file, index) => {
@@ -338,11 +345,14 @@ async function saveLocalPointer(pointerText, projectRoot) {
 
 export async function uploadAndVerifyRelease({ env, projectRoot, stagingDir, baseUrl, pointer, certificatePem }) {
   const remoteDir = validateRemoteDir(env.CPANEL_OTA_REMOTE_DIR || 'public_html/ota');
-  const previous = await readRemotePointer(env, remoteDir);
-  if (previous?.raw) await saveLocalPointer(previous.raw, projectRoot);
 
   console.log('Uploading immutable release files to cPanel UAPI...');
   await uploadReleaseTree(env, stagingDir, remoteDir);
+
+  // Resolve the cPanel home-relative upload directory to its absolute path,
+  // then read the current pointer before replacing it.
+  const previous = await readRemotePointer(env, remoteDir);
+  if (previous?.raw) await saveLocalPointer(previous.raw, projectRoot);
 
   console.log('Uploading PHP manifest endpoint and .htaccess...');
   await uploadHostingFiles(env, stagingDir, remoteDir);
