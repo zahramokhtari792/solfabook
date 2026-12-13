@@ -143,13 +143,17 @@ export async function readRemotePointer(env, remoteDir) {
     throw new Error(`Unable to read the current OTA pointer through cPanel UAPI${errors ? `: ${errors}` : ''}. Check Fileman::get_file_content permissions.`);
   }
   const content = result?.data?.content;
-  if (typeof content !== 'string' || !content.trim()) return null;
+  if (typeof content !== 'string' || !content.trim()) {
+    throw new Error('The remote current.json exists but is empty or unreadable. Refusing to overwrite it.');
+  }
   try {
     const pointer = JSON.parse(content);
-    if (!pointer?.releaseId || !pointer?.runtimeVersion || !pointer?.channel) return null;
+    if (!pointer?.releaseId || !pointer?.runtimeVersion || !pointer?.channel || !Array.isArray(pointer?.platforms)) {
+      throw new Error('The remote current.json does not contain a valid OTA pointer.');
+    }
     return { pointer, raw: content };
-  } catch {
-    throw new Error('The existing remote current.json is not valid JSON. Refusing to overwrite an unreadable release pointer.');
+  } catch (error) {
+    throw new Error(`The existing remote current.json is invalid. Refusing to overwrite an unreadable release pointer: ${error.message}`);
   }
 }
 
