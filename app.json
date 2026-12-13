@@ -2,7 +2,7 @@
   "expo": {
     "name": "solfabook",
     "slug": "solfabook",
-    "version": "1.0.8",
+    "version": "1.0.9",
     "runtimeVersion": "1.0.8-native-ota1",
     "updates": {
       "enabled": true,
