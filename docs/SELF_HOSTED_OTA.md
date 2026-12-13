@@ -38,6 +38,8 @@ npm run ota:keys
 
 The private key is written outside the repository to `../solfabook-ota-keys/private-key.pem`; the public certificate is written to `certs/certificate.pem`. Commit only the public certificate. Never send the private key or cPanel token in chat, email, GitHub or the hosting document root.
 
+The Expo key generator requires **both** the key output directory and certificate output directory to be empty. Do not add a README or other file under `certs/` before running the command.
+
 Back up the private key in a secure password manager or encrypted secret store. Do not run key generation again once the OTA-enabled binary is distributed.
 
 ## 3. Configure local cPanel credentials
