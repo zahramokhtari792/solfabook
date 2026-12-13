@@ -71,6 +71,8 @@ The endpoint:
 
 Use PHP 8.3 or newer on the shared host where available (PHP 8.2 is the minimum code target). Apache/LiteSpeed `.htaccess` support and the cPanel File Storage role must be enabled.
 
+Run the local PHP manifest endpoint test (requires PHP CLI) with `npm run ota:test:manifest` before the first build.
+
 ## 5. Build and distribute the first OTA-enabled native binary
 
 Before building, confirm `certs/certificate.pem` exists and the `.env` runtime matches `app.json`.

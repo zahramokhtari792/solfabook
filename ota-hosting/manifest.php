@@ -32,17 +32,50 @@ function ota_accepts_json(string $accept): ?string
         return null;
     }
 
-    $items = array_map('trim', explode(',', strtolower($accept)));
-    foreach ($items as $item) {
-        $mediaType = trim(explode(';', $item, 2)[0]);
-        if ($mediaType === 'application/expo+json') {
-            return 'application/expo+json';
+    $candidates = [];
+    foreach (explode(',', strtolower($accept)) as $index => $item) {
+        $parts = array_map('trim', explode(';', $item));
+        $mediaType = array_shift($parts) ?? '';
+        $quality = 1.0;
+
+        foreach ($parts as $parameter) {
+            if (preg_match('/^q\s*=\s*(.+)$/', $parameter, $matches) === 1) {
+                $rawQuality = trim($matches[1], " \"\t");
+                if (!is_numeric($rawQuality)) {
+                    $quality = 0.0;
+                    break;
+                }
+                $quality = (float)$rawQuality;
+                if ($quality < 0.0 || $quality > 1.0) {
+                    $quality = 0.0;
+                }
+                break;
+            }
         }
-        if ($mediaType === 'application/json' || $mediaType === '*/*' || $mediaType === 'application/*') {
-            return 'application/json';
+
+        if ($quality <= 0.0) {
+            continue;
+        }
+
+        if ($mediaType === 'application/expo+json') {
+            $candidates[] = ['type' => 'application/expo+json', 'quality' => $quality, 'index' => $index];
+        } elseif ($mediaType === 'application/json' || $mediaType === 'application/*' || $mediaType === '*/*') {
+            $candidates[] = ['type' => 'application/json', 'quality' => $quality, 'index' => $index];
         }
     }
-    return null;
+
+    if ($candidates === []) {
+        return null;
+    }
+
+    usort($candidates, static function (array $left, array $right): int {
+        if ($left['quality'] === $right['quality']) {
+            return $left['index'] <=> $right['index'];
+        }
+        return $left['quality'] < $right['quality'] ? 1 : -1;
+    });
+
+    return $candidates[0]['type'];
 }
 
 function ota_valid_signature_expectation(string $header): bool
@@ -156,7 +189,7 @@ if (!is_array($manifest) || json_last_error() !== JSON_ERROR_NONE) {
     ota_respond(503, 'The selected release manifest is not valid JSON.');
 }
 
-if (($manifest['id'] ?? '') !== $releaseId || ($manifest['runtimeVersion'] ?? '') !== $runtimeVersion || ($manifest['metadata']['channel'] ?? '') !== $channel) {
+if (($manifest['id'] ?? '') !== $releaseId || ($manifest['runtimeVersion'] ?? '') !== $runtimeVersion || ($manifest['metadata']['channel'] ?? '') !== $channel || ($manifest['metadata']['platform'] ?? '') !== $platform) {
     ota_respond(503, 'The selected release manifest does not match the active pointer.');
 }
 

@@ -128,7 +128,7 @@ async function main() {
       await fs.writeFile(path.join(assetsDir, name), bytes);
       assets.push(assetInfo(bytes, `${baseUrl}/releases/${releaseId}/${platform}/assets/${name}`, ext));
     }
-    const manifest = { id: releaseId, createdAt, runtimeVersion: runtime, launchAsset, assets, metadata: { channel }, extra: { expoClient } };
+    const manifest = { id: releaseId, createdAt, runtimeVersion: runtime, launchAsset, assets, metadata: { channel, platform }, extra: { expoClient } };
     const bytes = Buffer.from(JSON.stringify(manifest), 'utf8');
     const signature = crypto.sign('RSA-SHA256', bytes, privateKey).toString('base64');
     await fs.writeFile(path.join(dir, 'manifest.json'), bytes);

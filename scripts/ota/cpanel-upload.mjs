@@ -291,13 +291,17 @@ async function verifyPublicPlatform({ baseUrl, platform, runtimeVersion, channel
     throw new Error(`${platform} public manifest bytes differ from the locally signed manifest.`);
   }
 
+  if (response.headers.get('expo-protocol-version') !== '1') throw new Error(`${platform} manifest has an invalid Expo protocol response header.`);
+  if (!['application/json', 'application/expo+json'].includes((response.headers.get('content-type') || '').split(';', 1)[0].trim().toLowerCase())) {
+    throw new Error(`${platform} manifest has an unsupported response Content-Type.`);
+  }
   const signature = extractSignature(response.headers.get('expo-signature'));
   const certificate = new X509Certificate(certificatePem);
   const validSignature = crypto.verify('RSA-SHA256', Buffer.from(manifestText, 'utf8'), certificate.publicKey, signature);
   if (!validSignature) throw new Error(`${platform} manifest signature verification failed.`);
 
   const manifest = JSON.parse(manifestText);
-  if (manifest.id !== releaseId || manifest.runtimeVersion !== runtimeVersion || manifest.metadata?.channel !== channel) {
+  if (manifest.id !== releaseId || manifest.runtimeVersion !== runtimeVersion || manifest.metadata?.channel !== channel || manifest.metadata?.platform !== platform) {
     throw new Error(`${platform} manifest release/runtime/channel does not match the published pointer.`);
   }
 

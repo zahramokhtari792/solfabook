@@ -10,7 +10,8 @@
     "ota:install": "npx expo install expo-updates",
     "ota:keys": "npx expo-updates codesigning:generate --key-output-directory ../solfabook-ota-keys --certificate-output-directory certs --certificate-validity-duration-years 10 --certificate-common-name \"SolfaBook OTA\"",
     "ota:publish": "node scripts/ota/publish.mjs",
-    "ota:rollback": "node scripts/ota/rollback.mjs"
+    "ota:rollback": "node scripts/ota/rollback.mjs",
+    "ota:test:manifest": "node --test tests/ota/manifest-endpoint.test.mjs"
   },
   "dependencies": {
     "@config-plugins/react-native-blob-util": "14.0.2",
