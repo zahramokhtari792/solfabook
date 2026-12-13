@@ -150,12 +150,12 @@ async function uploadFilesToDirectory(env, remoteDirectory, files, overwrite = 0
   if (files.length === 0) return;
   const base = getApiBase(env);
   const url = new URL(`${base}/Fileman/upload_files`);
-  url.searchParams.set('overwrite', String(overwrite));
-  url.searchParams.set('permissions', '0644');
 
   const config = [
     ...cpanelConfig(env, url.toString(), 'POST').trimEnd().split('\n'),
     `form = ${curlConfigQuote(`dir=${remoteDirectory}`)}`,
+    `form = ${curlConfigQuote(`overwrite=${overwrite}`)}`,
+    `form = ${curlConfigQuote('permissions=0644')}`,
   ];
 
   files.forEach((file, index) => {
