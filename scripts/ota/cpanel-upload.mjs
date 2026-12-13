@@ -138,8 +138,11 @@ async function callUapiGet(env, endpoint, params) {
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, String(value));
   const body = runCurlConfig(cpanelConfig(env, url.toString()), `UAPI ${endpoint}`);
   let payload;
-  try { payload = JSON.parse(body); } catch { throw new Error(`UAPI ${endpoint} returned invalid JSON.`); }
-  return payload?.result;
+  try { payload = JSON.parse(body); } catch { throw new Error(`UAPI ${endpoint} returned invalid JSON: ${body.slice(0, 1000)}`); }
+
+  // Standard cPanel UAPI wraps the function response in "result".
+  // Some shared-hosting gateways expose the same result at the top level.
+  return payload?.result ?? payload;
 }
 
 export async function readRemotePointer(env, remoteDir) {
@@ -147,7 +150,13 @@ export async function readRemotePointer(env, remoteDir) {
   const absoluteDirectory = directoryInfo?.data?.fullpath;
   if (Number(directoryInfo?.status) !== 1 || typeof absoluteDirectory !== 'string' || !absoluteDirectory.startsWith('/')) {
     const errors = Array.isArray(directoryInfo?.errors) ? directoryInfo.errors.join('; ') : '';
-    throw new Error(`Unable to resolve the absolute OTA directory through cPanel UAPI${errors ? `: ${errors}` : ''}. Check Fileman::get_file_information permissions.`);
+    const details = {
+      status: directoryInfo?.status ?? null,
+      errors: directoryInfo?.errors ?? null,
+      data: directoryInfo?.data ?? null,
+      keys: directoryInfo && typeof directoryInfo === 'object' ? Object.keys(directoryInfo) : [],
+    };
+    throw new Error(`Unable to resolve the absolute OTA directory through cPanel UAPI${errors ? `: ${errors}` : ''}. Response: ${JSON.stringify(details)}. Check Fileman::get_file_information permissions and ensure CPANEL_OTA_REMOTE_DIR exists.`);
   }
 
   const result = await callUapiGet(env, 'Fileman/get_file_content', {
