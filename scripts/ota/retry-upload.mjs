@@ -34,7 +34,7 @@ async function main() {
   if (
     base.protocol !== 'https:' ||
     base.hostname !== 'solfa-book.com' ||
-    base.pathname.replace(/\\/+$/, '') !== '/ota' ||
+    base.pathname.replace(/\/+$/, '') !== '/ota' ||
     base.search ||
     base.hash
   ) {
@@ -63,7 +63,7 @@ async function main() {
     env: process.env,
     projectRoot: ROOT,
     stagingDir,
-    baseUrl: base.toString().replace(/\\/+$/, ''),
+    baseUrl: base.toString().replace(/\/+$/, ''),
     pointer,
     certificatePem,
   });
