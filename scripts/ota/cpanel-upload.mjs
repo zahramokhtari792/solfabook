@@ -64,8 +64,24 @@ function assertUapiSuccess(body, label, expectedFiles = null) {
 
   const result = payload?.result;
   if (!result || Number(result.status) !== 1) {
-    const errors = Array.isArray(result?.errors) ? result.errors.join('; ') : '';
-    throw new Error(`${label} failed at UAPI level${errors ? `: ${errors}` : ''}`);
+    const details = {
+      topLevelStatus: payload?.status ?? null,
+      topLevelErrors: payload?.errors ?? null,
+      resultStatus: result?.status ?? null,
+      resultErrors: result?.errors ?? null,
+      resultMessages: result?.messages ?? null,
+      resultWarnings: result?.warnings ?? null,
+      uploads: Array.isArray(result?.data?.uploads)
+        ? result.data.uploads.map((item) => ({
+            file: item?.file ?? null,
+            status: item?.status ?? null,
+            reason: item?.reason ?? null,
+            size: item?.size ?? null,
+          }))
+        : null,
+      data: result?.data && !Array.isArray(result?.data?.uploads) ? result.data : null,
+    };
+    throw new Error(`${label} failed at UAPI level: ${JSON.stringify(details)}`);
   }
 
   if (expectedFiles !== null) {
@@ -219,7 +235,7 @@ async function uploadReleaseTree(env, stagingDir, remoteDir) {
     for (const file of files) {
       const size = (await fs.stat(file.localPath)).size;
       if (batch.length > 0 && (batch.length >= MAX_FILES_PER_REQUEST || batchBytes + size > MAX_BATCH_BYTES)) {
-        await uploadFilesToDirectory(env, directory ? `${remoteDir}/${directory}` : remoteDir, batch, 0);
+        await uploadFilesToDirectory(env, directory ? `${remoteDir}/${directory}` : remoteDir, batch, 1);
         batch = [];
         batchBytes = 0;
       }
@@ -227,7 +243,7 @@ async function uploadReleaseTree(env, stagingDir, remoteDir) {
       batchBytes += size;
     }
     if (batch.length > 0) {
-      await uploadFilesToDirectory(env, directory ? `${remoteDir}/${directory}` : remoteDir, batch, 0);
+      await uploadFilesToDirectory(env, directory ? `${remoteDir}/${directory}` : remoteDir, batch, 1);
     }
   }
 }
