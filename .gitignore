@@ -1,6 +1,4 @@
-# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
-
-# dependencies
+# Dependencies
 node_modules/
 
 # Expo
@@ -17,25 +15,29 @@ expo-env.d.ts
 *.p12
 *.key
 *.mobileprovision
+/android/
+/ios/
 
 # Metro
 .metro-health-check*
 
-# debug
+# Debug
 npm-debug.*
 yarn-debug.*
 yarn-error.*
 
-# macOS
+# OS
 .DS_Store
+
+# Signing material: only the public OTA certificate is allowed in Git.
 *.pem
+!certs/certificate.pem
 
-# local env files
-.env*.local
+# Local secrets
+.env
+.env.*
+!.env.example
 
-# typescript
-*.tsbuildinfo
-
-# Generated native projects (Expo prebuild)
-/android/
-/ios/
+# OTA local state and generated output
+.ota-state/
+.ota-work/

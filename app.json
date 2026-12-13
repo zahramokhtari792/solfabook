@@ -2,7 +2,22 @@
   "expo": {
     "name": "solfabook",
     "slug": "solfabook",
-    "version": "1.0.8",
+    "version": "1.0.9",
+    "runtimeVersion": "1.0.8-native-ota1",
+    "updates": {
+      "enabled": true,
+      "url": "https://solfa-book.com/ota/manifest.php",
+      "requestHeaders": {
+        "expo-channel-name": "production"
+      },
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0,
+      "codeSigningCertificate": "./certs/certificate.pem",
+      "codeSigningMetadata": {
+        "keyid": "main",
+        "alg": "rsa-v1_5-sha256"
+      }
+    },
     "orientation": "default",
     "icon": "./assets/icon.png",
     "scheme": "expo.solfabook.with-webbrowser-redirect",
@@ -117,6 +132,7 @@
           "initialOrientation": "PORTRAIT"
         }
       ],
+      "expo-updates",
       "expo-build-properties",
       [
         "react-native-capture-protection",
