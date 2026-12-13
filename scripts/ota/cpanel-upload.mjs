@@ -129,7 +129,12 @@ export async function readRemotePointer(env, remoteDir) {
     file: 'current.json',
     to_charset: 'utf-8',
   });
-  if (!result || Number(result.status) !== 1) return null;
+  if (!result) throw new Error('UAPI Fileman/get_file_content returned no result.');
+  if (Number(result.status) !== 1) {
+    const errors = Array.isArray(result.errors) ? result.errors.join('; ') : '';
+    if (/not found|does not exist|no such file|cannot find.*file|could not find.*file/i.test(errors)) return null;
+    throw new Error(`Unable to read the current OTA pointer through cPanel UAPI${errors ? `: ${errors}` : ''}. Check Fileman::get_file_content permissions.`);
+  }
   const content = result?.data?.content;
   if (typeof content !== 'string' || !content.trim()) return null;
   try {
@@ -333,10 +338,7 @@ async function saveLocalPointer(pointerText, projectRoot) {
 
 export async function uploadAndVerifyRelease({ env, projectRoot, stagingDir, baseUrl, pointer, certificatePem }) {
   const remoteDir = validateRemoteDir(env.CPANEL_OTA_REMOTE_DIR || 'public_html/ota');
-  const previous = await readRemotePointer(env, remoteDir).catch((error) => {
-    console.warn(`Warning: previous current.json could not be read; automatic rollback may be unavailable (${error.message}).`);
-    return null;
-  });
+  const previous = await readRemotePointer(env, remoteDir);
   if (previous?.raw) await saveLocalPointer(previous.raw, projectRoot);
 
   console.log('Uploading immutable release files to cPanel UAPI...');
