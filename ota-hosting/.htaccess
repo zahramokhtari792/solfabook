@@ -1,0 +1,27 @@
+Options -Indexes
+
+# The pointer and signed manifests are consumed only by manifest.php.
+# Static launch bundles and assets remain publicly downloadable.
+<FilesMatch "^(current\.json|manifest\.json|manifest\.sig)$">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_headers.c>
+    <FilesMatch "^(manifest\.php|current\.json)$">
+        Header always set Cache-Control "private, no-store, max-age=0"
+    </FilesMatch>
+
+    <FilesMatch "\.(bundle|hbc|js|png|jpe?g|webp|gif|avif|heic|ttf|otf|woff2?|mp4|mov|mp3|m4a)$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
+
+    Header always set X-Content-Type-Options "nosniff"
+</IfModule>
+
+AddType application/javascript .bundle .hbc .js
+AddType application/json .json
+AddType image/svg+xml .svg
+AddType font/ttf .ttf
+AddType font/otf .otf
+AddType font/woff .woff
+AddType font/woff2 .woff2
