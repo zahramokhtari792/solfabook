@@ -16,7 +16,6 @@ import CustomStatusBar from '../../components/CustomStatusBar';
 import Button from '../../components/Button';
 import { showToastOrAlert } from '../../helpers/Common';
 import { ImageBackground } from 'react-native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import DatePickerModal from '../../components/DatePickerModal';
 
@@ -253,7 +252,7 @@ export default function Profile() {
         <SafeAreaView edges={{ top: 'off', bottom: 'maximum' }} style={NewStyles.container}>
             <CustomStatusBar />
             {/* <ScrollView  refreshControl={<RefreshControl colors={[themeColor0.bgColor(1)]} progressBackgroundColor={colors.background} refreshing={refreshing} onRefresh={() => { dispatch(fetchUser(userToken)) }} />}> */}
-            <KeyboardAwareScrollView keyboardShouldPersistTaps="always" showsVerticalScrollIndicator={false} refreshControl={<RefreshControl colors={[themeColor0.bgColor(1)]} progressBackgroundColor={colors.background} refreshing={refreshing} onRefresh={() => { dispatch(fetchUser(userToken)) }} />}>
+            <ScrollView keyboardShouldPersistTaps="always" showsVerticalScrollIndicator={false} refreshControl={<RefreshControl colors={[themeColor0.bgColor(1)]} progressBackgroundColor={colors.background} refreshing={refreshing} onRefresh={() => { dispatch(fetchUser(userToken)) }} />}>
 
                 <ImageBackground style={[styles.imageBackground, NewStyles.center]} blurRadius={5} source={{ uri: `${imageUri}/${user?.profile_photo_path}` }} contentFit="cover" transition={1000}>
                     <Pressable onPress={() => { upload() }}>
@@ -341,7 +340,7 @@ export default function Profile() {
                         }
                     }} />
                 </View>
-            </KeyboardAwareScrollView>
+            </ScrollView>
             {/* </ScrollView> */}
             {/* <View> */}
                 <DatePickerModal birthDate={birthDate} setBirthDate={setBirthDate} setDatePickerModal={setDatePickerModal} datePickerModal={datePickerModal} />
