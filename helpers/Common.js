@@ -2,6 +2,8 @@ import { Dimensions, Platform, ToastAndroid } from "react-native";
 import Constants from "expo-constants";
 import { toJalaali } from 'jalaali-js';
 // import dayjs from 'dayjs';
+import * as Localization from "expo-localization";
+
 
 
 var jalaali = require('jalaali-js');
