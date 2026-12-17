@@ -58,7 +58,7 @@
         "android.permission.READ_EXTERNAL_STORAGE"
       ],
       "package": "com.zahra27_7.solfabook",
-      "versionCode": 25,
+      "versionCode": 26,
       "permissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",

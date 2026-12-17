@@ -62,21 +62,40 @@ function assertUapiSuccess(body, label, expectedFiles = null) {
     throw new Error(`${label} returned invalid JSON: ${body.slice(0, 800)}`);
   }
 
-  const result = payload?.result;
-  if (!result || Number(result.status) !== 1) {
-    const errors = Array.isArray(result?.errors) ? result.errors.join('; ') : '';
-    throw new Error(`${label} failed at UAPI level${errors ? `: ${errors}` : ''}`);
+  // cPanel UAPI normally wraps the operation result in payload.result.
+  // Some hosting layers return the same UAPI result fields at the top level.
+  const result = payload?.result ?? payload;
+  const status = result?.status ?? payload?.status;
+
+  if (Number(status) !== 1) {
+    const details = {
+      topLevelKeys: Object.keys(payload || {}),
+      topLevelStatus: payload?.status ?? null,
+      topLevelErrors: payload?.errors ?? null,
+      resultStatus: result?.status ?? null,
+      resultErrors: result?.errors ?? null,
+      resultMessages: result?.messages ?? null,
+      resultWarnings: result?.warnings ?? null,
+      data: result?.data ?? payload?.data ?? null,
+      rawResponse: body.slice(0, 1800),
+    };
+    throw new Error(`${label} failed at UAPI level: ${JSON.stringify(details)}`);
   }
 
   if (expectedFiles !== null) {
-    const uploads = result?.data?.uploads;
+    const data = result?.data ?? payload?.data;
+    const uploads = data?.uploads;
     if (!Array.isArray(uploads) || uploads.length !== expectedFiles) {
-      throw new Error(`${label} did not return a result for every uploaded file.`);
+      throw new Error(`${label} succeeded at UAPI level but did not return per-file upload results. Response: ${JSON.stringify({
+        topLevelKeys: Object.keys(payload || {}),
+        data: data ?? null,
+        rawResponse: body.slice(0, 1800),
+      })}`);
     }
     const failed = uploads.filter((item) => Number(item?.status) !== 1);
-    if (failed.length > 0 || Number(result?.data?.failed || 0) > 0 || Number(result?.data?.succeeded || 0) !== expectedFiles) {
+    if (failed.length > 0 || Number(data?.failed || 0) > 0 || Number(data?.succeeded || 0) !== expectedFiles) {
       const reasons = failed.map((item) => `${item?.file || 'unknown'}: ${item?.reason || 'upload failed'}`);
-      throw new Error(`${label} had ${failed.length || result?.data?.failed || 0} failed file(s): ${reasons.join('; ')}`);
+      throw new Error(`${label} had ${failed.length || data?.failed || 0} failed file(s): ${reasons.join('; ')}`);
     }
   }
   return result;
@@ -119,8 +138,11 @@ async function callUapiGet(env, endpoint, params) {
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, String(value));
   const body = runCurlConfig(cpanelConfig(env, url.toString()), `UAPI ${endpoint}`);
   let payload;
-  try { payload = JSON.parse(body); } catch { throw new Error(`UAPI ${endpoint} returned invalid JSON.`); }
-  return payload?.result;
+  try { payload = JSON.parse(body); } catch { throw new Error(`UAPI ${endpoint} returned invalid JSON: ${body.slice(0, 1000)}`); }
+
+  // Standard cPanel UAPI wraps the function response in "result".
+  // Some shared-hosting gateways expose the same result at the top level.
+  return payload?.result ?? payload;
 }
 
 export async function readRemotePointer(env, remoteDir) {
@@ -128,7 +150,13 @@ export async function readRemotePointer(env, remoteDir) {
   const absoluteDirectory = directoryInfo?.data?.fullpath;
   if (Number(directoryInfo?.status) !== 1 || typeof absoluteDirectory !== 'string' || !absoluteDirectory.startsWith('/')) {
     const errors = Array.isArray(directoryInfo?.errors) ? directoryInfo.errors.join('; ') : '';
-    throw new Error(`Unable to resolve the absolute OTA directory through cPanel UAPI${errors ? `: ${errors}` : ''}. Check Fileman::get_file_information permissions.`);
+    const details = {
+      status: directoryInfo?.status ?? null,
+      errors: directoryInfo?.errors ?? null,
+      data: directoryInfo?.data ?? null,
+      keys: directoryInfo && typeof directoryInfo === 'object' ? Object.keys(directoryInfo) : [],
+    };
+    throw new Error(`Unable to resolve the absolute OTA directory through cPanel UAPI${errors ? `: ${errors}` : ''}. Response: ${JSON.stringify(details)}. Check Fileman::get_file_information permissions and ensure CPANEL_OTA_REMOTE_DIR exists.`);
   }
 
   const result = await callUapiGet(env, 'Fileman/get_file_content', {
@@ -219,7 +247,7 @@ async function uploadReleaseTree(env, stagingDir, remoteDir) {
     for (const file of files) {
       const size = (await fs.stat(file.localPath)).size;
       if (batch.length > 0 && (batch.length >= MAX_FILES_PER_REQUEST || batchBytes + size > MAX_BATCH_BYTES)) {
-        await uploadFilesToDirectory(env, directory ? `${remoteDir}/${directory}` : remoteDir, batch, 0);
+        await uploadFilesToDirectory(env, directory ? `${remoteDir}/${directory}` : remoteDir, batch, 1);
         batch = [];
         batchBytes = 0;
       }
@@ -227,7 +255,7 @@ async function uploadReleaseTree(env, stagingDir, remoteDir) {
       batchBytes += size;
     }
     if (batch.length > 0) {
-      await uploadFilesToDirectory(env, directory ? `${remoteDir}/${directory}` : remoteDir, batch, 0);
+      await uploadFilesToDirectory(env, directory ? `${remoteDir}/${directory}` : remoteDir, batch, 1);
     }
   }
 }
