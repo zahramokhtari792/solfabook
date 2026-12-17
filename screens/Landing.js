@@ -11,7 +11,6 @@ import { setLanguage } from '../slices/languageSlice';
 import { useNewStyles } from '../styles/NewStyles';
 import CustomStatusBar from '../components/CustomStatusBar';
 import { useInternetStatus } from '../hooks/useInternetStatus';
-import { fetchUser } from './../slices/userSlice';
 
 export default function Landing() {
 
@@ -51,7 +50,6 @@ export default function Landing() {
             const token = await AsyncStorage.getItem('userToken');
             setStoredToken(token);
             dispatch(setToken(token));
-            dispatch(fetchUser(token))
 
             setBootReady(true);
         };
