@@ -1,6 +1,6 @@
 import { withOfflineSubscription, useOfflineSubscription } from '../../components/OfflineSubscriptionProvider';
 import { SafeAreaView, StyleSheet, Text, View } from 'react-native'
-import React, { useEffect, useMemo, useState } from 'react'
+import React from 'react'
 import { useNewStyles } from '../../styles/NewStyles';
 import CustomStatusBar from '../../components/CustomStatusBar'
 import Loader from '../../components/Loader'
@@ -14,10 +14,9 @@ import DownloadedPodcasts from '../radio/DownloadedPodcasts';
 import { useTranslation } from 'react-i18next'
 import { themeColor0 } from '../../theme/Color'
 import { useAppTheme } from '../../context/ThemeProvider'
-import { useDispatch, useSelector } from 'react-redux'
+import { useSelector } from 'react-redux'
 import SignInLanding from '../auth/SignInLanding'
 import { useInternetStatus } from '../../hooks/useInternetStatus'
-import { fetchUser } from '../../slices/userSlice'
 
 const Tab = createMaterialTopTabNavigator();
 const MyLibrary = () => {
@@ -29,18 +28,9 @@ const MyLibrary = () => {
   const user = useSelector(state => state.user?.data);
   const userLoading = useSelector(state => state.user?.loading);
   const { i18n } = useTranslation();
-  const [loader, setLoader] = useState(false)
   const lang = i18n.resolvedLanguage ?? i18n.language ?? 'en';
   const NewStyles = useNewStyles(lang);
   const { colors } = useAppTheme();
-  const dispatch = useDispatch()
-  useEffect(() => {
-    if (userToken && isOnline && !user) { 
-      dispatch(fetchUser(userToken))
-    }
-  }, [isOnline, userToken, user, dispatch])
-
-
   if(userToken && userLoading && isOnline){
     return(
       <Loader/>

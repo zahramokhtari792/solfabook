@@ -23,7 +23,6 @@ export default function Landing() {
     const NewStyles = useNewStyles(lang);
 
     const [bootReady, setBootReady] = useState(false);
-    const [storedToken, setStoredToken] = useState(undefined);
 
     /* -------------------------------------------------- */
     /* Load language + device id                          */
@@ -48,7 +47,6 @@ export default function Landing() {
 
             // token
             const token = await AsyncStorage.getItem('userToken');
-            setStoredToken(token);
             dispatch(setToken(token));
 
             setBootReady(true);

@@ -14,6 +14,7 @@ import MainBookIcon from '../assets/svg/MainBookIcon';
 import MusicIcon from '../assets/svg/MusicIcon';
 import LibararyIcon from '../assets/svg/LibararyIcon';
 import Header from '../components/Header';
+import Loader from '../components/Loader';
 import Categories from './category/Categories';
 import MyFiles from './library/MyFiles';
 import AlbumTab from './albums/AlbumTab';
@@ -32,10 +33,17 @@ export default function MainLayout() {
     const isOnline = useInternetStatus();
     const { colors, isDark } = useAppTheme();
     const navigation = useNavigation();
+
+    // Do not mount the tab navigator until this component has its own
+    // resolved connectivity state. initialRouteName is only read on mount.
+    if (isOnline === null) {
+        return <Loader />;
+    }
+
     return (
         <>
         <Tab.Navigator
-            initialRouteName='Home'
+            initialRouteName={isOnline === false || isOnline === null ? 'MyLibrary' : 'Home'}
             backBehavior='initialRoute'
             screenOptions={{
                 headerShown: true,
