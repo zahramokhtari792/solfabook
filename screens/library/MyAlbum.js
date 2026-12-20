@@ -58,7 +58,7 @@ const MyAlbum = () => {
     enabled: !!userToken,
     staleTime: 1000 * 60 * 5,
     gcTime: Infinity,
-    networkMode: 'offlineFirst',
+    networkMode: 'online',
     refetchOnMount: false,
     refetchOnWindowFocus: false,
   })

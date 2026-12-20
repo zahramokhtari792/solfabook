@@ -1,19 +1,6 @@
-import { useEffect, useState } from 'react';
-import NetInfo from '@react-native-community/netinfo';
+import { useSyncExternalStore } from 'react';
+import { subscribeNetworkStatus, getNetworkStatus } from '../services/networkStatus';
 
 export function useInternetStatus() {
-  const [isOnline, setIsOnline] = useState(true);
-
-  useEffect(() => {
-    const unsubscribe = NetInfo.addEventListener(state => {
-      setIsOnline(
-        !!state.isConnected &&
-        state.isInternetReachable !== false
-      );
-    });
-
-    return unsubscribe;
-  }, []);
-
-  return isOnline;
+  return useSyncExternalStore(subscribeNetworkStatus, getNetworkStatus, getNetworkStatus);
 }

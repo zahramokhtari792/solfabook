@@ -117,7 +117,7 @@ const VideoPlayer = ({ route, navigation }) => {
     staleTime: 1000 * 60 * 5,
     gcTime: Infinity,
 
-    networkMode: 'offlineFirst',
+    networkMode: 'online',
     retry: false,
 
     refetchOnMount: isOnline ? 'always' : false,

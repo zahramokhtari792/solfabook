@@ -22,6 +22,9 @@ export const isOrderId = value => typeof value === 'string'
 export const isTomanGatewayUrl = value => typeof value === 'string'
     && /^https:\/\/(?:payment\.zarinpal\.com\/pg\/StartPay\/A|sandbox\.zarinpal\.com\/pg\/StartPay\/S)[a-zA-Z0-9]{35}$/.test(value);
 
+export const isTomanCheckoutUrl = value => typeof value === 'string'
+    && /^https:\/\/solfa-book\.com\/payments\/toman\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\?expires=\d+&signature=[0-9a-f]{64}$/.test(value);
+
 export const normalizeTomanAmount = value => String(value ?? '')
     .replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
     .replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))

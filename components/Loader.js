@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, Platform } from 'react-native';
+import { View, Text, StyleSheet, Platform, Image } from 'react-native';
 import { useRef } from 'react';
 
 import { useNewStyles } from '../styles/NewStyles';
@@ -15,7 +15,7 @@ export default function Loader() {
     const NewStyles = useNewStyles(lang);
     return (
         <View style={[styles.animationContainer, NewStyles.center]}>
-            {Platform.OS != 'web' && <LottieView
+            {/* {Platform.OS != 'web' && <LottieView
                 autoPlay
                 loop
                 ref={animation}
@@ -30,7 +30,15 @@ export default function Loader() {
                     }
                 ]}
                 source={require('../assets/svg/loader.json')}
-            />}
+            />} */}
+            <Image
+                source={require('../assets/images/loader.gif')}
+                style={{
+                    width: 200,
+                    height: 200,
+                }}
+                resizeMode='contain'
+            />
 
         </View>
     )

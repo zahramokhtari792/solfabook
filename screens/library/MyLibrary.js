@@ -1,5 +1,5 @@
 import { withOfflineSubscription, useOfflineSubscription } from '../../components/OfflineSubscriptionProvider';
-import { SafeAreaView, StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 import React, { useEffect, useMemo, useState } from 'react'
 import { useNewStyles } from '../../styles/NewStyles';
 import CustomStatusBar from '../../components/CustomStatusBar'
@@ -18,6 +18,7 @@ import { useDispatch, useSelector } from 'react-redux'
 import SignInLanding from '../auth/SignInLanding'
 import { useInternetStatus } from '../../hooks/useInternetStatus'
 import { fetchUser } from '../../slices/userSlice'
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const Tab = createMaterialTopTabNavigator();
 const MyLibrary = () => {
@@ -53,7 +54,7 @@ const MyLibrary = () => {
     )
   }
   return (
-    <SafeAreaView style={NewStyles.container} >
+    <SafeAreaView edges={{top:'off', bottom:'off'}} style={NewStyles.container} >
       <Tab.Navigator screenOptions={{
         tabBarLabelStyle: NewStyles.text10,
         tabBarStyle: { backgroundColor: colors.background },

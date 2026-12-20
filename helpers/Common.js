@@ -10,6 +10,18 @@ var jalaali = require('jalaali-js');
 
 const { width: deviceWidth, height: deviceHeight } = Dimensions.get('window');
 
+
+export function isUserIranian() {
+    const locales = Localization.getLocales();
+
+    const hasIranRegion = locales.some((locale) => locale.regionCode === "IR");
+
+    const isTehranTimezone =
+        Intl.DateTimeFormat().resolvedOptions().timeZone === "Asia/Tehran";
+
+
+    return hasIranRegion || isTehranTimezone;
+}
 export const appName = () => {
     return Constants?.expoConfig?.name;
 }

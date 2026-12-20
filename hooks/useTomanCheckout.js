@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Linking } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createWalletPayment, getWalletPayment, refreshWalletPayment, isOrderId, isTomanGatewayUrl, validTomanAmount, makeWalletRequestKey, walletPaymentOutcome, createSubscriptionPayment, getSubscriptionPayment, refreshSubscriptionPayment, validSubscriptionPurchase, subscriptionPaymentOutcome, createContentPayment, getContentPayment, refreshContentPayment, validContentPurchase, contentPaymentOutcome, sortedTrackIds } from '../services/tomanPayments';
+import { createWalletPayment, getWalletPayment, refreshWalletPayment, isOrderId, isTomanCheckoutUrl, validTomanAmount, makeWalletRequestKey, walletPaymentOutcome, createSubscriptionPayment, getSubscriptionPayment, refreshSubscriptionPayment, validSubscriptionPurchase, subscriptionPaymentOutcome, createContentPayment, getContentPayment, refreshContentPayment, validContentPurchase, contentPaymentOutcome, sortedTrackIds } from '../services/tomanPayments';
 
 const wallet = {
     purpose: 'wallet', pendingKey: 'Wallet payment is awaiting confirmation.',
@@ -222,8 +222,8 @@ export default function useTomanCheckout(purpose, token, userId, locale, onPaid,
             }
             const result = await loadPayment(scope.record, Boolean(existing?.order_id));
             if (!result || !active()) return;
-            if (result.status === 'pending' && isTomanGatewayUrl(result.gateway_url)) {
-                await Linking.openURL(result.gateway_url);
+            if (result.status === 'pending' && isTomanCheckoutUrl(result.checkout_url)) {
+                await Linking.openURL(result.checkout_url);
             } else {
                 publish({ message: result.status === 'review' ? reviewKey : pendingKey });
             }
