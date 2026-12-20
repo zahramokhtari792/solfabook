@@ -123,7 +123,7 @@ const MusicPlayer = ({ route, navigation }) => {
     staleTime: 1000 * 60 * 5,
     gcTime: Infinity,
 
-    networkMode: 'online',
+    networkMode: 'offlineFirst',
     retry: false,
 
     refetchOnMount: isOnline ? 'always' : false,
