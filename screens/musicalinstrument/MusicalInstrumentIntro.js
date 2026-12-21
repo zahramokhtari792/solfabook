@@ -8,6 +8,7 @@ import { handleError } from '../../helpers/Common'
 import Loader from '../../components/Loader'
 import { useAppTheme } from '../../context/ThemeProvider'
 import Button from '../../components/Button'
+import RichDescription from '../../components/RichDescription'
 import { useTranslation } from 'react-i18next'
 import Video from 'react-native-video'
 import { imageUri } from '../../services/URL'
@@ -81,9 +82,7 @@ const MusicalInstrumentIntro = ({ navigation, route }) => {
                                 {item.title}
                             </Text>
                         )}
-                        <Text style={[NewStyles.text10, styles.introDescription]}>
-                            {item?.description}
-                        </Text>
+                        <RichDescription value={item?.description} style={[NewStyles.text10, styles.introDescription]} lang={lang} />
                     </View>
                 )}
                 ListFooterComponent={

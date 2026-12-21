@@ -6,7 +6,6 @@ import OfflineDownloadControl from '../../components/OfflineDownloadControl';
 import {
   ActivityIndicator,
   FlatList,
-  ImageBackground,
   Platform,
   Text,
   TouchableOpacity,
@@ -30,6 +29,7 @@ import LibraryFileLoadError from '../../components/LibraryFileLoadError'
 import * as FileSystem from 'expo-file-system/legacy'
 import { useSubscriptionContentView } from '../../services/useSubscriptionContentView';
 import { useGlobalAudio } from '../../providers/GlobalAudioProvider';
+import { ImageBackground } from 'expo-image';
 
 const VideoPlayer = ({ route, navigation }) => {
 
