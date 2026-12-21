@@ -44,7 +44,7 @@ const FilesProduct = ({ item, type, explore }) => {
             <Pressable style={[cardConfig, NewStyles.border8, NewStyles.shadow, { marginVertical: 20 }]} onPress={() => { navigation.navigate('FileDetail', { id: item?.id }) }}>
                 {type == 'horizontal' && <ImageBackground source={{ uri: `${dlUrl}/${item?.image_gallery?.image_path}` }} style={{ height: '100%', width: '100%' }} imageStyle={[NewStyles.border8]}>
                     <View style={[{ position: 'absolute', zIndex: 1, alignSelf: 'flex-end', gap: 5 }, NewStyles.row]}>
-                        {((item?.discounted_price && item?.discounted_price != null)) &&
+                        {((item?.discounted_price > 0 && item?.discounted_price != null)) &&
                             <View style={{ height: 35, width: 35, backgroundColor: 'red', borderTopRightRadius: 8, borderBottomLeftRadius: 40, borderBottomRightRadius: 40, alignItems: 'center', paddingTop: 5 }}>
                                 <Text style={{ color: '#fff', fontFamily: langIsRTL(lang) ? 'VazirBold' : 'VazirThin', fontSize: 12 }}>{parseInt((1 - item?.discounted_price / item.price) * 100)}% </Text>
                             </View>
@@ -99,9 +99,9 @@ const FilesProduct = ({ item, type, explore }) => {
                                 {formatPrice(item?.price)} {t('currency unit')}
                             </Text>
                         ) : null}
-                        <Text style={[NewStyles.text10, { width: '100%', textAlign: langIsRTL(lang) ? 'right' : 'left' }]}>
+                        {item?.need_subscription != 1 && <Text style={[NewStyles.text10, { width: '100%', textAlign: langIsRTL(lang) ? 'right' : 'left' }]}>
                             {item?.price == 0 ? t('Free') : formatPrice(item?.discounted_price ?? item?.price) + ' ' + t('currency unit')}
-                        </Text>
+                        </Text>}
                         {Number(item?.usdt_price) > 0 && (
                             <Text style={[NewStyles.text3, { width: '100%', textAlign: langIsRTL(lang) ? 'right' : 'left', writingDirection: 'ltr' }]}>
                                 {Number(item.usdt_price).toFixed(2)} USDT

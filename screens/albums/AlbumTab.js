@@ -1,4 +1,4 @@
-import { FlatList, SafeAreaView, StyleSheet, Text, View } from 'react-native'
+import { FlatList, StyleSheet, Text, View } from 'react-native'
 import React, { useCallback, useMemo, useState } from 'react'
 import { useNewStyles } from '../../styles/NewStyles';
 import CustomStatusBar from '../../components/CustomStatusBar'
@@ -10,6 +10,7 @@ import { RefreshControl } from 'react-native'
 import BlankScreen from '../../components/BlankScreen'
 import AlbumCategoryItem from './AlbumCategoryItem'
 import { useTranslation } from 'react-i18next'
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const AlbumTab = ({ route }) => {
   const params = route?.params;
@@ -38,7 +39,7 @@ const AlbumTab = ({ route }) => {
   }, [parentId]))
   if (loading) return (<Loader />)
   return (
-    <SafeAreaView style={NewStyles.container}>
+    <SafeAreaView edges={{top:'off', bottom:'off'}} style={NewStyles.container}>
       <CustomStatusBar />
       <FlatList
         data={data}

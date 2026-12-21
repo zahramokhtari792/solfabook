@@ -1,4 +1,4 @@
-import { FlatList, RefreshControl, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import React, { use, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNewStyles } from '../../styles/NewStyles';
 import CustomStatusBar from '../../components/CustomStatusBar';
@@ -12,6 +12,7 @@ import { ActivityIndicator } from 'react-native';
 import { themeColor0 } from '../../theme/Color';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const Explore = () => {
   const [data, setData] = useState([]);
@@ -20,7 +21,7 @@ const Explore = () => {
   const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
   const [hasMore, setHasMore] = useState(true);
-  const { i18n } = useTranslation(); 
+  const { i18n } = useTranslation();
   const lang = i18n.resolvedLanguage ?? i18n.language ?? 'en';
   const NewStyles = useNewStyles(lang);
   // تابع fetchAllFiles را برای pagination بهینه کردیم
@@ -78,7 +79,7 @@ const Explore = () => {
   };
 
   return (
-    <SafeAreaView style={NewStyles.container}>
+    <SafeAreaView edges={{ top: 'off', bottom: 'off' }} style={NewStyles.container}>
       <CustomStatusBar />
       <FlatList
         data={data}

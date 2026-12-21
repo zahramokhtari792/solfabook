@@ -81,7 +81,7 @@ import OfflineStack from './screens/offline/OfflineStack';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { queryClient } from './lib/queryClient';
-import { persister } from './lib/persister';
+import { persister, shouldPersistQuery } from './lib/persister';
 import { ThemeProvider, useAppTheme } from './context/ThemeProvider';
 import OfflineSubscriptionProvider, { withOfflineSubscription } from './components/OfflineSubscriptionProvider';
 import RewardedSubscriptionSync from './components/RewardedSubscriptionSync';
@@ -196,6 +196,7 @@ export default function App() {
               persister: persister,
               maxAge: Infinity, 
               buster: 'v1_cache',
+              dehydrateOptions: { shouldDehydrateQuery: shouldPersistQuery },
             }}
           >
             <I18nextProvider i18n={i18n}>
