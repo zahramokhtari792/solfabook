@@ -1,7 +1,7 @@
 import { useAppTheme } from '../../context/ThemeProvider';
-import { View, Text, Modal, StyleSheet, TouchableWithoutFeedback, TextInput, Platform, ToastAndroid, Pressable, Linking, KeyboardAvoidingView, ScrollView } from 'react-native';
-import React, { useEffect, useMemo, useState } from 'react';
-import { CodeField, Cursor, useBlurOnFulfill, useClearByFocusCell, } from 'react-native-confirmation-code-field';
+import { View, Text, Modal, StyleSheet, TextInput, Platform, ToastAndroid, Pressable, Linking, Keyboard, KeyboardAvoidingView, ScrollView } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { CodeField, Cursor, useBlurOnFulfill, useClearByFocusCell } from 'react-native-confirmation-code-field';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useDispatch, useSelector } from 'react-redux';
@@ -45,10 +45,28 @@ export default function LoginModal() {
     // console.log("device:", device);
     
     const ref = useBlurOnFulfill({ value, cellCount: 6 });
-    const [props, getCellOnLayoutHandler] = useClearByFocusCell({
+    const [cellProps, getCellOnLayoutHandler] = useClearByFocusCell({
         value,
         setValue,
     });
+
+    // Keep a long press for the native copy/paste menu without clearing digits.
+    const pressStart = useRef(0);
+    const codeInputProps = {
+        ...cellProps,
+        onPressIn: () => {
+            pressStart.current = Date.now();
+            if (Platform.OS === 'android' && ref.current?.isFocused() && !Keyboard.isVisible()) {
+                ref.current.blur();
+                requestAnimationFrame(() => ref.current?.focus());
+            }
+        },
+        onPressOut: event => {
+            if (Date.now() - pressStart.current < 500) cellProps.onPressOut?.(event);
+        },
+        caretHidden: false,
+        contextMenuHidden: false,
+    };
 
     // The OTP input is mounted only after the verification request succeeds.
     // Focus it after the modal has laid out so the keyboard is ready immediately.
@@ -341,7 +359,7 @@ export default function LoginModal() {
                                         </Text>
                                         <CodeField
                                             ref={ref}
-                                            {...props}
+                                            {...codeInputProps}
                                             value={value}
                                             onChangeText={setValue}
                                             cellCount={6}
@@ -353,6 +371,7 @@ export default function LoginModal() {
                                             renderCell={({ index, symbol, isFocused }) => (
                                                 <Text
                                                     key={index}
+                                                    pointerEvents="none"
                                                     style={[styles.cell, NewStyles.border10]}
                                                     onLayout={getCellOnLayoutHandler(index)}
                                                 >
@@ -584,14 +603,13 @@ export default function LoginModal() {
                                     </Text>
                                     <CodeField
                                         ref={ref}
-                                        {...props}
+                                        {...codeInputProps}
                                         value={value}
                                         onChangeText={setValue}
                                         cellCount={6}
                                         rootStyle={styles.codeFieldRoot}
                                         textInputStyle={styles.hiddenCodeInput}
                                         autoFocus
-                                        onPressIn={() => ref.current?.focus?.()}
                                         keyboardType="number-pad"
                                         textContentType="oneTimeCode"
                                         autoComplete={Platform.select({ android: 'sms-otp', default: 'one-time-code' })}
@@ -825,6 +843,8 @@ const makeLocalStyles = (colors) => StyleSheet.create({
         marginBottom: 12,
     },
     hiddenCodeInput: {
+        // CodeField 8 uses absoluteFillObject, which RN 0.88 no longer exports.
+        ...StyleSheet.absoluteFill,
         opacity: 0.02,
         zIndex: 10,
         elevation: 10,
