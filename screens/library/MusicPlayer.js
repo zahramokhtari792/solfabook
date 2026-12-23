@@ -57,9 +57,7 @@ const MusicPlayer = ({ route, navigation }) => {
   const [downloadedTracks, setDownloadedTracks] = useState({})
   const [preferLocalMap, setPreferLocalMap] = useState({})
 
-  const [initialAudioReady, setInitialAudioReady] = useState(false)
-  const [initialLocalUri, setInitialLocalUri] = useState(null)
-  const [initialSourceType, setInitialSourceType] = useState('remote')
+  const [preparedTrack, setPreparedTrack] = useState(null)
 
   const [cachedCovers, setCachedCovers] = useState({})
 
@@ -249,62 +247,33 @@ const MusicPlayer = ({ route, navigation }) => {
 
   }, [galleries])
 
-  useEffect(() => {
+  const { trackId: selectedId, localPath: selectedPath, localDonePath: selectedDonePath } =
+    audio[musicIndex] ? getLocalPaths(audio[musicIndex], musicIndex) : {}
 
+  // Only mount the player with the cache result for this selection.
+  useEffect(() => {
+    if (!selectedPath) return
     let active = true
 
-    if (!audio?.length) return
+    const prepareTrack = async () => {
+      let localUri = null
+      try {
+        const [info, done] = await Promise.all([
+          FileSystem.getInfoAsync(selectedPath),
+          FileSystem.getInfoAsync(selectedDonePath),
+        ])
+        if (info.exists && done.exists) localUri = info.uri
+      } catch {
+        // A failed cache lookup should still allow streaming.
+      }
+      if (!active) return
+      if (localUri) setDownloadedTracks(prev => ({ ...prev, [selectedId]: true }))
+      setPreparedTrack({ path: selectedPath, localUri })
+    }
 
-    setInitialAudioReady(false)
-
-      ; (async () => {
-
-        try {
-
-          const current = audio[musicIndex]
-
-          if (!current) {
-            if (active) {
-              setInitialLocalUri(null)
-              setInitialSourceType('remote')
-              setInitialAudioReady(true)
-            }
-            return
-          }
-
-          const { trackId, localPath, localDonePath } = getLocalPaths(current, musicIndex)
-
-          const info = await FileSystem.getInfoAsync(localPath)
-          const done = await FileSystem.getInfoAsync(localDonePath)
-
-          if (active && info.exists && done.exists) {
-
-            setInitialLocalUri(info.uri)
-            setInitialSourceType('local')
-
-            setDownloadedTracks(prev => ({
-              ...prev,
-              [trackId]: true
-            }))
-
-          } else {
-
-            setInitialLocalUri(null)
-            setInitialSourceType('remote')
-
-          }
-
-        } finally {
-
-          if (active) setInitialAudioReady(true)
-
-        }
-
-      })()
-
+    prepareTrack()
     return () => { active = false }
-
-  }, [audio, musicIndex])
+  }, [selectedId, selectedPath, selectedDonePath])
 
   useEffect(() => {
 
@@ -378,7 +347,7 @@ const MusicPlayer = ({ route, navigation }) => {
         </Text>
 
         {
-          audio && initialAudioReady
+          selectedPath && preparedTrack?.path === selectedPath
             ? (
               <AudioPlayer
                 audio={audio}
@@ -390,8 +359,8 @@ const MusicPlayer = ({ route, navigation }) => {
                 playNow={playNow}
                 preferLocalMap={preferLocalMap}
                 downloadedTracks={downloadedTracks}
-                initialLocalUri={initialLocalUri}
-                initialSourceType={initialSourceType}
+                initialLocalUri={preparedTrack.localUri}
+                initialSourceType={preparedTrack.localUri ? 'local' : 'remote'}
                 artworkUri={coverUri}
               />
             )

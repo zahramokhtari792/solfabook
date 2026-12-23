@@ -50,16 +50,16 @@ export default function AudioPlayer({
     } = useGlobalAudio();
 
     const isSeekingRef = useRef(false);
-    const wasPlayingRef = useRef(false);
-    const currentSourceRef = useRef('remote');
-    const [sourceType, setSourceType] = useState('remote');
+    const currentSourceRef = useRef(initialSourceType ?? 'remote');
+    const [sourceType, setSourceType] = useState(initialSourceType ?? 'remote');
 
     // Per instance stable key (for global single-play)
     const instanceKeyRef = useRef(`ap_${Math.random().toString(16).slice(2)}_${Date.now()}`);
     const instanceKey = instanceKeyRef.current;
     const isActive = currentMedia?.type === 'library' && currentMedia.ownerId === instanceKey;
     const skipNextParentStartRef = useRef(false);
-    const previousPlayingRef = useRef(playing);
+    // A list selection can mount this player with playback already requested.
+    const previousPlayingRef = useRef(false);
 
     // ms
     const [total, setTotal] = useState(0);
@@ -88,7 +88,7 @@ export default function AudioPlayer({
     const safeFileName = fileName ? `${trackId}_${fileName}` : `${trackId}.bin`;
     const localPath = `${cacheDir}${safeFileName}`;
     const localDonePath = `${localPath}.complete`;
-    const [localUri, setLocalUri] = useState(null);
+    const [localUri, setLocalUri] = useState(initialLocalUri ?? null);
     const [isDownloading, setIsDownloading] = useState(false);
     const [isBuffering, setIsBuffering] = useState(false);
     const limitMs = Number.isFinite(maxPreviewSeconds) && maxPreviewSeconds > 0
@@ -567,11 +567,9 @@ export default function AudioPlayer({
                     onSlidingStart={() => {
                         if (!isLoaded) return;
 
-                        // enter seeking mode; while dragging we don't accept progress updates
+                        // Hold slider updates while dragging without changing playback state.
                         setIsSeeking(true);
                         isSeekingRef.current = true;
-                        wasPlayingRef.current = playing;
-                        if (playing) setPlaying(false);
                         seekTargetRef.current = null; // dragging, no target yet
                         seekIssuedAtRef.current = null;
                         confirmedSeekRef.current = null;
@@ -597,7 +595,6 @@ export default function AudioPlayer({
                         seekTargetRef.current = bounded; // ms
                         seekIssuedAtRef.current = Date.now();
                         seekTo(bounded / 1000);
-                        if (wasPlayingRef.current) setPlaying(true);
                     }}
                 />
 
