@@ -520,5 +520,6 @@
     "Submit": "ناردن",
     "Didn't you receive a verification code?": "کۆدی پشتڕاستکردنەوەت پێ نەگەیشت؟",
     "First Name": "ناوی یەکەم",
-    "Enter your first and last name to continue using SolfaBook.": "بۆ بەردەوامبوون لە بەکارهێنانی سۆلفابووک، ناو و پاشناوت بنووسە."
+    "Enter your first and last name to continue using SolfaBook.": "بۆ بەردەوامبوون لە بەکارهێنانی سۆلفابووک، ناو و پاشناوت بنووسە.",
+     "Albums within the Selfabook application can only be played and accessed via the app's own built-in player.": "ئەلبوومەکان لە ناو ئەپلیکەیشنی سۆلفابووک تەنها دەتوانرێن پخش و دەستگەیشتن بە ڕێگەی پڵەیەرەکانی ناوخۆی ئەپ بکەن."
 }

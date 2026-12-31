@@ -547,5 +547,6 @@
     "Submit": "إرسال",
     "Didn't you receive a verification code?": "ألم يصلك رمز التحقق؟",
     "First Name": "الاسم الأول",
-    "Enter your first and last name to continue using SolfaBook.": "أدخل اسمك الأول واسم عائلتك لمتابعة استخدام سولفابوك."
+    "Enter your first and last name to continue using SolfaBook.": "أدخل اسمك الأول واسم عائلتك لمتابعة استخدام سولفابوك.",
+    "Albums within the Selfabook application can only be played and accessed via the app's own built-in player.": "يمكن تشغيل الألبومات داخل تطبيق Selfabook والوصول إليها فقط عبر مشغل التطبيق المدمج."
 }

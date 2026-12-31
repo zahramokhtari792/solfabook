@@ -244,7 +244,7 @@ const AlbumDetail = ({ route, navigation }) => {
                 console.log(res?.data);
                 fetchTrackList();
             })
-            .catch((err) => { 
+            .catch((err) => {
                 setAddLoader(false)
                 handleError(err)
             })
@@ -498,6 +498,10 @@ const AlbumDetail = ({ route, navigation }) => {
                         }
 
                         <View style={{ paddingHorizontal: '5%' }}>
+                            <View style={{backgroundColor: themeColor0.bgColor(0.1), padding: 10, borderRadius: 8, marginVertical: 10, borderWidth: 1, borderColor: themeColor0.bgColor(1)}}>
+                                <Text style={[NewStyles.text, { textAlign: 'center'}]}>{t("Albums within the Selfabook application can only be played and accessed via the app's own built-in player.")}</Text>
+                            </View>
+
                             {ownershipReady && (!ownsAlbum ?
                                 <Pressable style={[styles.button, NewStyles.center, NewStyles.shadow, NewStyles.border8,]} onPress={() => {
                                     if (!user || !userToken) {
@@ -565,7 +569,7 @@ const AlbumDetail = ({ route, navigation }) => {
                                 </View>
                             </View>}
                             {tracks?.length > 0 &&
-                                <View style={{gap: 10}}>
+                                <View style={{ gap: 10 }}>
                                     <View style={{ alignItems: langIsRTL(lang) ? 'flex-end' : 'flex-start' }}>
                                         <Text style={[styles.sectiontitle, { color: colors.text, textAlign: langIsRTL(lang) ? 'right' : 'left', marginTop: 20, marginBottom: 10, fontFamily: langIsRTL(lang) ? 'VazirBold' : 'VazirThin' }]}>{t("Album tracks")}</Text>
                                     </View>
@@ -642,7 +646,7 @@ const AlbumDetail = ({ route, navigation }) => {
                                             )
                                         })
                                     }
-                                     
+
                                 </View>
                             }
                         </View>

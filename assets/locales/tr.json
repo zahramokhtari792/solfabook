@@ -539,5 +539,6 @@
     "Submit": "Gönder",
     "Didn't you receive a verification code?": "Doğrulama kodunu almadınız mı?",
     "First Name": "Ad",
-    "Enter your first and last name to continue using SolfaBook.": "SolfaBook'u kullanmaya devam etmek için adınızı ve soyadınızı girin."
+    "Enter your first and last name to continue using SolfaBook.": "SolfaBook'u kullanmaya devam etmek için adınızı ve soyadınızı girin.",
+    "Albums within the Selfabook application can only be played and accessed via the app's own built-in player.": "Selfabook uygulamasındaki albümler yalnızca uygulamanın kendi yerleşik oynatıcısı aracılığıyla oynatılabilir ve erişilebilir."
 }

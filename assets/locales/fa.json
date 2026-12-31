@@ -621,5 +621,6 @@
     "Please enter your real name.": "لطفاً نام واقعی خود را وارد کنید.",
     "Continue": "ادامه",
     "First Name": "نام",
-    "Enter your first and last name to continue using SolfaBook.": "برای ادامه استفاده از سل‌فابوک، نام و نام خانوادگی خود را وارد کنید."
+    "Enter your first and last name to continue using SolfaBook.": "برای ادامه استفاده از سل‌فابوک، نام و نام خانوادگی خود را وارد کنید.",
+    "Albums within the Selfabook application can only be played and accessed via the app's own built-in player.":"آلبوم های اپلیکیشن سل‌فابوک تنها از طریق پخش مستقیم خود اپلیکیشن قابل پخش و استفاده هستند. "
 }
