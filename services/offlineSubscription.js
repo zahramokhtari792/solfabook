@@ -17,6 +17,24 @@ export function isOfflineSubscriptionValid(license, token, now = Date.now()) {
     Number.isFinite(license.expiresAt) && license.expiresAt > now;
 }
 
+export async function resolveDownloadAccess(license, token, path, refresh) {
+  const allowed = value => isPaidCachePath(path)
+    ? paidCachePathAllowed(value, token, path)
+    : isOfflineSubscriptionValid(value, token);
+  if (!token) return 'subscribe';
+  if (allowed(license)) return 'allowed';
+  try {
+    const user = await refresh();
+    if (!user || await AsyncStorage.getItem('userToken') !== token) return 'unverified';
+    if (allowed(await readOfflineSubscription())) return 'allowed';
+    if ([0, '0', false].includes(user.active_subscription)) return 'subscribe';
+    if (Number(user.active_subscription) === 1) return 'missingLicense';
+  } catch {
+    // Network and storage errors do not establish that a subscription expired.
+  }
+  return 'unverified';
+}
+
 // Paid access is a server-confirmed snapshot scoped to the signed-in account.
 export function ownsPaidFile(license, token, fileId) {
   if (!token || license?.token !== token || !license.accountId || fileId == null) return false;

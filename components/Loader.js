@@ -32,7 +32,7 @@ export default function Loader() {
                 source={require('../assets/svg/loader.json')}
             />} */}
             <Image
-                source={require('../assets/images/loader.gif')}
+                source={require('../assets/images/loader2.gif')}
                 style={{
                     width: 200,
                     height: 200,

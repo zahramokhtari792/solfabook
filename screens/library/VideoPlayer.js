@@ -46,7 +46,7 @@ const VideoPlayer = ({ route, navigation }) => {
 
   const [videoIndex, setVideoIndex] = useState(0)
   const downloadRevision = useOfflineDownloadRevision()
-  const { cacheDirectory, canDownloadPath, filterData } = useOfflineSubscription();
+  const { cacheDirectory, requestDownload, filterData } = useOfflineSubscription();
   const isOnline = useInternetStatus();
 
   const [downloadedMap, setDownloadedMap] = useState({})
@@ -334,9 +334,8 @@ const VideoPlayer = ({ route, navigation }) => {
                   downloaded={isDownloaded}
                   color={themeColor0.bgColor(1)}
                   size={22}
-                  onPress={() => {
-                    if (canDownloadPath(localPath)) downloadHandler(item, index);
-                    else navigation.navigate('Subscription');
+                  onPress={async () => {
+                    if (await requestDownload(localPath, () => navigation.navigate('Subscription'))) downloadHandler(item, index);
                   }}
                 />
 

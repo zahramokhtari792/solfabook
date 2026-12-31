@@ -30,7 +30,7 @@ const ModalPlayer = ({
     const NewStyles = useNewStyles(lang);
     const { colors } = useAppTheme();
     const navigation = useNavigation();
-    const { canDownloadPath } = useOfflineSubscription();
+    const { requestDownload } = useOfflineSubscription();
     const user = useSelector(state => state.user?.data)
     const [pendingIndex, setPendingIndex] = useState(null);
     const [pendingPlay, setPendingPlay] = useState(false);
@@ -106,12 +106,11 @@ const ModalPlayer = ({
                                         downloaded={isDownloaded}
                                         color={colors.text}
                                         size={18}
-                                        onPress={() => {
-                                            if (canDownloadPath(getDownloadKey?.(item, index))) onDownloadTrack(item, index);
-                                            else {
+                                        onPress={async () => {
+                                            if (await requestDownload(getDownloadKey?.(item, index), () => {
                                                 setVisible(false);
                                                 navigation.navigate('Subscription');
-                                            }
+                                            })) onDownloadTrack(item, index);
                                         }}
                                     />
                                 )}

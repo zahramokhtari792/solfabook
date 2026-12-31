@@ -5,7 +5,6 @@ import { FontAwesome, Ionicons, MaterialCommunityIcons } from '@expo/vector-icon
 import { themeColor0, themeColor5 } from '../../../../theme/Color';
 import BackArrowIcon from './../../../../assets/svg/BackArrowIcon';
 import SearchIcon from './../../../../assets/svg/SearchIcon';
-import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import OfflineDownloadControl from '../../../../components/OfflineDownloadControl';
 
@@ -35,9 +34,8 @@ const PdfReaderHeader = ({
     pdfDownloadKey
 }) => {
 
-    const user = useSelector(state => state.user?.data);
     const navigation = useNavigation();
-    const { canDownloadPath } = useOfflineSubscription();
+    const { requestDownload } = useOfflineSubscription();
     return (
         <View style={[styles.header, NewStyles.rowWrapper]}>
             <View style={[NewStyles.row, { flex: 1, flexWrap: 'wrap' }]}>
@@ -47,9 +45,8 @@ const PdfReaderHeader = ({
                     downloaded={downloadedPdf}
                     color={themeColor0.bgColor(1)}
                     size={24}
-                    onPress={() => {
-                        if (pdfDownloadKey ? canDownloadPath(pdfDownloadKey) : user?.is_offline_mode == 1) downloadPdf?.();
-                        else navigation.navigate('Subscription');
+                    onPress={async () => {
+                        if (await requestDownload(pdfDownloadKey, () => navigation.navigate('Subscription'))) downloadPdf?.();
                     }}
                 />
                 <TouchableOpacity

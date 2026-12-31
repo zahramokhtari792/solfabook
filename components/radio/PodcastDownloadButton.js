@@ -17,7 +17,7 @@ const PodcastDownloadButton = ({ podcast, onDownloaded, buttonStyle }) => {
     const navigation = useNavigation();
     const token = useSelector(state => state?.auth?.token);
     const { colors } = useAppTheme();
-    const { ready, valid } = useOfflineSubscription();
+    const { ready, valid, requestDownload } = useOfflineSubscription();
     const online = useInternetStatus();
     const { showModal: showLoginModal } = useLoginModal();
     const [downloaded, setDownloaded] = useState(null);
@@ -53,7 +53,7 @@ const PodcastDownloadButton = ({ podcast, onDownloaded, buttonStyle }) => {
     const handlePress = useCallback(async () => {
         if (!token) { showLoginModal(); return; }
         if (!ready) return;
-        if (!valid) { navigation.navigate('Subscription'); return; }
+        if (!await requestDownload(null, () => navigation.navigate('Subscription'))) return;
         if (!online || !podcast?.audio_url || downloaded) return;
         try {
             const record = await downloadPodcast(podcast);
@@ -62,7 +62,7 @@ const PodcastDownloadButton = ({ podcast, onDownloaded, buttonStyle }) => {
                 onDownloaded?.(record);
             }
         } catch {}
-    }, [podcast, token, showLoginModal, ready, valid, online, downloaded, onDownloaded, navigation]);
+    }, [podcast, token, showLoginModal, ready, requestDownload, online, downloaded, onDownloaded, navigation]);
 
     if (!podcast?.audio_url) return null;
     return (

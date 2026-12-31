@@ -39,7 +39,7 @@ function fixture() {
             },
         }),
     };
-    const names = ['OFFLINE_QUERY_KEYS', 'isOfflineSubscriptionValid', 'ownsPaidFile', 'ownsPaidMedia',
+    const names = ['resolveDownloadAccess', 'OFFLINE_QUERY_KEYS', 'isOfflineSubscriptionValid', 'ownsPaidFile', 'ownsPaidMedia',
         'isPaidCachePath', 'libraryCacheDirectory', 'paidCachePathAllowed', 'filterOfflineQueryData',
         'assertLibraryDownloadAccess', 'readOfflineSubscription', 'saveOfflineSubscription',
         'forgetPaidFile', 'purgeOfflineMedia', 'createOfflineDownloadResumable',
@@ -48,6 +48,23 @@ function fixture() {
     const jobs = new Function('FileSystem', ...names, jobsSource + '\nreturn {downloadLibraryFile,cancelAllOfflineDownloadJobs,runOfflineDownload,getOfflineDownloadState};')(FileSystem, ...names.map(name => service[name]));
     return { storage, disk, service, jobs };
 }
+
+test('download refreshes expired access before directing users to checkout', async () => {
+    const { service: s } = fixture();
+    const expired = { token: 'A', expiresAt: Date.now() - 1000 };
+    const check = refresh => s.resolveDownloadAccess(expired, 'A', 'file:///docs/audio-cache/test.mp3', refresh);
+    assert.equal(await check(async () => { throw Error('offline'); }), 'unverified');
+    assert.equal(await check(async () => ({ active_subscription: 0 })), 'subscribe');
+    assert.equal(await check(async () => ({ active_subscription: 1, is_offline_mode: 0 })), 'missingLicense');
+    assert.equal(await check(async () => ({ active_subscription: 1, is_offline_mode: 1 })), 'missingLicense');
+    assert.equal(await check(async () => {
+        const user = { id: 1, active_subscription: 1, is_offline_mode: 1,
+            offline_access_expires_at: new Date(Date.now() + 60000).toISOString() };
+        await s.saveOfflineSubscription(user, 'A');
+        return user;
+    }), 'allowed');
+    assert.equal(await s.assertOfflineSubscriptionValid(), 'A');
+});
 
 test('paid purchase without subscription: migrate, download, filter, revoke and isolate accounts', async () => {
     const { storage, disk, service: s, jobs } = fixture();

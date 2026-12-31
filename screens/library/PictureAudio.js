@@ -39,7 +39,7 @@ const PictureAudio = ({ route }) => {
   const NewStyles = useNewStyles(lang)
 
   const userToken = useSelector(state => state.auth?.token)
-  const { cacheDirectory, filterData, canDownloadPath } = useOfflineSubscription();
+  const { cacheDirectory, filterData, requestDownload } = useOfflineSubscription();
   const navigation = useNavigation();
   const isOnline = useInternetStatus();
   useSubscriptionContentView(id, userToken);
@@ -127,7 +127,7 @@ const PictureAudio = ({ route }) => {
   }, [imageDownloadKey, downloadRevision]);
 
   const downloadImage = async () => {
-    if (!imageDownloadKey || !canDownloadPath(imageDownloadKey)) return;
+    if (!imageDownloadKey || !await requestDownload(imageDownloadKey, () => navigation.navigate('Subscription'))) return;
     try {
       const result = await downloadLibraryFile(encodeURI(dlUrl + '/' + image.file_path), imageDownloadKey,
         { markerPath: imageDownloadKey + '.complete' });
@@ -328,7 +328,7 @@ const PictureAudio = ({ route }) => {
           downloadKey={imageDownloadKey}
           downloaded={!!localImageUri}
           color={themeColor0.bgColor(1)}
-          onPress={() => canDownloadPath(imageDownloadKey) ? downloadImage() : navigation.navigate('Subscription')}
+          onPress={downloadImage}
         />
       )}
 

@@ -53,7 +53,7 @@ const MusicPlayer = ({ route, navigation }) => {
   const [playNow, setPlayNow] = useState(false)
 
   const downloadRevision = useOfflineDownloadRevision()
-  const { cacheDirectory, canDownloadPath, filterData } = useOfflineSubscription();
+  const { cacheDirectory, requestDownload, filterData } = useOfflineSubscription();
   const [downloadedTracks, setDownloadedTracks] = useState({})
   const [preferLocalMap, setPreferLocalMap] = useState({})
 
@@ -425,10 +425,7 @@ const MusicPlayer = ({ route, navigation }) => {
                     size={20}
                     onPress={async () => {
                       if (!item?.file_path) return;
-                      if (!canDownloadPath(localPath)) {
-                        navigation.navigate('Subscription');
-                        return;
-                      }
+                      if (!await requestDownload(localPath, () => navigation.navigate('Subscription'))) return;
                       try {
                         await downloadLibraryFile(encodeURI(`${dlUrl}/${item.file_path}`), localPath, { markerPath: localDonePath });
                         setDownloadedTracks(prev => ({ ...prev, [trackId]: true }));

@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { AppState, Text, View } from 'react-native';
+import { Alert, AppState, Text, View } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchUser } from '../slices/userSlice';
 import { useInternetStatus } from '../hooks/useInternetStatus';
@@ -7,9 +7,9 @@ import { useAppTheme } from '../context/ThemeProvider';
 import Loader from './Loader';
 import { queryClient } from '../lib/queryClient';
 import {
-  OFFLINE_QUERY_KEYS, isOfflineSubscriptionValid, purgeOfflineMedia,
+  resolveDownloadAccess, OFFLINE_QUERY_KEYS, isOfflineSubscriptionValid, purgeOfflineMedia,
   readOfflineSubscription, subscribeOfflineSubscription, ownsPaidFile, ownsPaidMedia,
-  libraryCacheDirectory, filterOfflineQueryData, paidCachePathAllowed,
+  libraryCacheDirectory, filterOfflineQueryData,
 } from '../services/offlineSubscription';
 import { cancelAllOfflineDownloadJobs } from '../services/offlineDownloadJobs';
 
@@ -92,7 +92,15 @@ export default function OfflineSubscriptionProvider({ children }) {
       ownsFile: fileId => ownsPaidFile(license, token, fileId),
       ownsMedia: (fileId, mediaId) => ownsPaidMedia(license, token, fileId, mediaId),
       cacheDirectory: (fileId, mediaId, type) => libraryCacheDirectory(license, token, fileId, mediaId, type),
-      canDownloadPath: path => !!path && (paidCachePathAllowed(license, token, path) || valid),
+      requestDownload: async (path, onSubscribe) => {
+        const result = await resolveDownloadAccess(license, token, path, () => dispatch(fetchUser(token)).unwrap());
+        if (result === 'allowed') return true;
+        if (result === 'subscribe') onSubscribe();
+        else Alert.alert('دانلود آفلاین', result === 'missingLicense'
+          ? 'اشتراک شما فعال است، اما مجوز دانلود دریافت نشد. لطفاً دوباره تلاش کنید.'
+          : 'بررسی مجوز دانلود ممکن نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
+        return false;
+      },
       filterData,
     }}>
       {children}
